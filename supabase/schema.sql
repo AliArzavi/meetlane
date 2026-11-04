@@ -13,6 +13,8 @@ create table if not exists public.rooms (
   created_at timestamptz not null default now()
 );
 
+create index if not exists rooms_owner_id_idx on public.rooms(owner_id);
+
 create table if not exists public.room_members (
   room_id uuid not null references public.rooms(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -33,6 +35,7 @@ create table if not exists public.messages (
 );
 
 create index if not exists messages_room_created_at_idx on public.messages(room_id, created_at desc);
+create index if not exists messages_user_id_idx on public.messages(user_id);
 
 alter table public.rooms enable row level security;
 alter table public.room_members enable row level security;
@@ -40,51 +43,58 @@ alter table public.messages enable row level security;
 
 -- Definer helpers prevent recursive membership/room policies. The caller's uid
 -- is always read from its verified JWT, never accepted as a function argument.
-create or replace function public.is_room_member(p_room_id uuid)
+-- Keep these internal helpers outside the schemas exposed by the Data API.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.is_room_member(p_room_id uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select exists (
+  select auth.uid() is not null and exists (
     select 1 from public.room_members m
     where m.room_id = p_room_id and m.user_id = auth.uid()
   );
 $$;
 
-create or replace function public.is_public_room(p_room_id uuid)
+create or replace function private.is_public_room(p_room_id uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select exists (select 1 from public.rooms r where r.id = p_room_id and r.is_public);
+  select auth.uid() is not null and exists (
+    select 1 from public.rooms r where r.id = p_room_id and r.is_public
+  );
 $$;
 
-revoke all on function public.is_room_member(uuid) from public, anon;
-revoke all on function public.is_public_room(uuid) from public, anon;
-grant execute on function public.is_room_member(uuid) to authenticated;
-grant execute on function public.is_public_room(uuid) to authenticated;
+revoke all on function private.is_room_member(uuid) from public, anon;
+revoke all on function private.is_public_room(uuid) from public, anon;
+grant execute on function private.is_room_member(uuid) to authenticated;
+grant execute on function private.is_public_room(uuid) to authenticated;
 
 drop policy if exists rooms_read on public.rooms;
 create policy rooms_read on public.rooms for select to authenticated
-using (is_public or public.is_room_member(id));
+using (is_public or private.is_room_member(id));
 
 drop policy if exists members_read on public.room_members;
 create policy members_read on public.room_members for select to authenticated
-using (user_id = (select auth.uid()) or public.is_room_member(room_id));
+using (user_id = (select auth.uid()) or private.is_room_member(room_id));
 
 drop policy if exists members_join_public on public.room_members;
 create policy members_join_public on public.room_members for insert to authenticated
-with check (user_id = (select auth.uid()) and role = 'member' and public.is_public_room(room_id));
+with check (user_id = (select auth.uid()) and role = 'member' and private.is_public_room(room_id));
 
 drop policy if exists messages_read on public.messages;
 create policy messages_read on public.messages for select to authenticated
-using (public.is_room_member(room_id));
+using (private.is_room_member(room_id));
 
 drop policy if exists messages_send on public.messages;
 create policy messages_send on public.messages for insert to authenticated
-with check (user_id = (select auth.uid()) and public.is_room_member(room_id));
+with check (user_id = (select auth.uid()) and private.is_room_member(room_id));
 
 -- Inserting a room and its owner membership must be atomic. Clients cannot
 -- directly insert rooms, choose a different owner, or grant themselves roles.
-create or replace function public.create_room(
+create or replace function private.create_room(
   p_name text,
   p_description text,
   p_category text,
@@ -118,7 +128,7 @@ $$;
 
 -- An unguessable invitation is the capability needed to become a private-room
 -- member. Possessing a room UUID alone never permits private-room access.
-create or replace function public.accept_room_invite(p_code uuid)
+create or replace function private.accept_room_invite(p_code uuid)
 returns setof public.rooms
 language plpgsql security definer set search_path = ''
 as $$
@@ -137,8 +147,33 @@ begin
 end;
 $$;
 
+-- The Data API exposes only invoker wrappers. Privileged writes stay inside
+-- nonexposed, authenticated-only implementations with their own uid checks.
+create or replace function public.create_room(
+  p_name text,
+  p_description text,
+  p_category text,
+  p_is_private boolean default true
+)
+returns setof public.rooms
+language sql security invoker set search_path = ''
+as $$
+  select * from private.create_room(p_name, p_description, p_category, p_is_private);
+$$;
+
+create or replace function public.accept_room_invite(p_code uuid)
+returns setof public.rooms
+language sql security invoker set search_path = ''
+as $$
+  select * from private.accept_room_invite(p_code);
+$$;
+
+revoke all on function private.create_room(text, text, text, boolean) from public, anon;
+revoke all on function private.accept_room_invite(uuid) from public, anon;
 revoke all on function public.create_room(text, text, text, boolean) from public, anon;
 revoke all on function public.accept_room_invite(uuid) from public, anon;
+grant execute on function private.create_room(text, text, text, boolean) to authenticated;
+grant execute on function private.accept_room_invite(uuid) to authenticated;
 grant execute on function public.create_room(text, text, text, boolean) to authenticated;
 grant execute on function public.accept_room_invite(uuid) to authenticated;
 
@@ -161,11 +196,3 @@ begin
   end if;
 end;
 $$;
-
--- Public starter rooms contain no sample accounts, messages, or fake presence.
-insert into public.rooms(id, name, description, category, is_public) values
-  ('9e01ad62-713b-46c0-a216-0a437af39cb1', 'Design sync', 'Talk through ideas and share your work.', 'voice', true),
-  ('9e01ad62-713b-46c0-a216-0a437af39cb2', 'Team catch-up', 'A quick check-in with your team.', 'voice', true),
-  ('9e01ad62-713b-46c0-a216-0a437af39cb3', 'Focus session', 'A quiet meeting to work alongside each other.', 'focus', true),
-  ('9e01ad62-713b-46c0-a216-0a437af39cb4', 'Coffee chat', 'An open conversation, whenever you need one.', 'hangout', true)
-on conflict (id) do nothing;

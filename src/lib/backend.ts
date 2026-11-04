@@ -156,14 +156,17 @@ export function subscribeMessages(roomId: string, callback: (message: ChatMessag
   roomIdSchema.parse(roomId);
   const client = requireClient();
   let stopped = false;
-  const channel = client.channel(`messages:${roomId}:${crypto.randomUUID()}`).on("postgres_changes", {
+  const channel = client.channel(`messages:${roomId}:${crypto.randomUUID()}`, {
+    config: { postgres_changes_options: { wait: true, timeout: 15000 } },
+  }).on("postgres_changes", {
     event: "INSERT", schema: "public", table: "messages", filter: `room_id=eq.${roomId}`,
   }, (payload) => {
     if (!stopped) callback(toMessage(payload.new as MessageRow));
   }).subscribe((status) => {
     if (stopped) return;
     if (status === "SUBSCRIBED" && onSubscribed) {
-      // Fires again after reconnecting, so the caller can merge missed history.
+      // Wait for the replication stream before refreshing history, closing the
+      // gap between the history query and future events, including on reconnect.
       // Callers surface their own history-loading errors; never leak a rejected
       // async callback into the Realtime transport's event handler.
       void Promise.resolve().then(() => { if (!stopped) return onSubscribed(); }).catch(() => {});

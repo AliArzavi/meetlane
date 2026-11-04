@@ -1,0 +1,19 @@
+# Build from source; service values come from Vercel Environment Variables.
+.env*
+!.env.example
+.git/
+.vercel/
+.agents/
+.codex/
+.openai/
+node_modules/
+.next/
+out/
+.preview-build/
+.npm-cache/
+.pnpm-store/
+artifacts/
+outputs/
+*.tsbuildinfo
+*.log
+.DS_Store

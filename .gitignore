@@ -11,3 +11,4 @@ outputs/
 .npm-cache/
 .pnpm-store/
 .preview-build/
+.vercel/

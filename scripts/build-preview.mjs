@@ -9,6 +9,8 @@ const output = path.join(workspace, "out");
 const allowedRemovals = new Set([
   path.join(staging, "out"),
   path.join(staging, ".next"),
+  path.join(staging, "src"),
+  path.join(staging, "public"),
   output,
 ]);
 
@@ -57,6 +59,8 @@ for (const entry of await readdir(staging)) {
 }
 await removeBuildOutput(path.join(staging, "out"));
 await removeBuildOutput(path.join(staging, ".next"));
+await removeBuildOutput(path.join(staging, "src"));
+await removeBuildOutput(path.join(staging, "public"));
 await copySource(path.join(workspace, "src"), path.join(staging, "src"), true);
 if (await exists(path.join(staging, "src", "app", "api"))) {
   throw new Error("Unexpected API routes exist in the preview staging directory. The static preview must not include a token server.");

@@ -51,6 +51,26 @@ test("untrusted text is bounded and cannot override room ownership", () => {
   assert.equal(tokenRequestSchema.safeParse({ roomId }).success, true);
 });
 
+test("Supabase rooms remain ready without LiveKit while voice requests are unavailable", async () => {
+  const keys = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"] as const;
+  const originals = keys.map((key) => process.env[key]);
+  delete process.env.LIVEKIT_URL;
+  delete process.env.LIVEKIT_API_KEY;
+  delete process.env.LIVEKIT_API_SECRET;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://supabase.example.invalid";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
+  try {
+    assert.deepEqual(await GET().json(), { livekitConfigured: false, supabaseConfigured: true });
+    const response = await POST(new Request("http://localhost/api/livekit", {
+      method: "POST", headers: { authorization: "Bearer sample.token.value", "content-type": "application/json" }, body: JSON.stringify({ roomId }),
+    }));
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).token, undefined);
+  } finally {
+    keys.forEach((key, i) => { if (originals[i] === undefined) delete process.env[key]; else process.env[key] = originals[i]; });
+  }
+});
+
 test("ambiguous authorization headers cannot be forwarded upstream", () => {
   assert.equal(readBearerToken("Bearer one, Bearer two"), null);
   assert.equal(readBearerToken("Basic example"), null);

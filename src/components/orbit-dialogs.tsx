@@ -46,7 +46,7 @@ export function CreateRoomDialog({ open, onOpenChange, onCreate }: ControlledDia
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }} title="New meeting" description="Choose a name and who can join.">
     <form className="od-form" onSubmit={submit}>
       <label className="od-label" htmlFor="od-room-name">Meeting name<span className="od-field-count">{name.length}/40</span></label>
-      <div className="od-input-wrap"><AudioLines size={17} /><input id="od-room-name" className="od-input" autoComplete="off" maxLength={40} placeholder="e.g. Team catch-up" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} /></div>
+      <div className="od-input-wrap"><AudioLines size={17} /><input id="od-room-name" className="od-input" autoComplete="off" maxLength={40} placeholder="Name your meeting" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} /></div>
       <label className="od-label" htmlFor="od-room-description">Description<span className="od-optional">optional</span></label>
       <textarea id="od-room-description" className="od-textarea" rows={2} placeholder="What is this meeting for?" maxLength={160} value={description} onChange={(event) => setDescription(event.target.value)} />
       <button type="button" role="switch" aria-checked={isPrivate} className="od-toggle-row" onClick={() => setIsPrivate(!isPrivate)}><span className="od-toggle-icon"><LockKeyhole size={18} /></span><span className="od-toggle-copy"><strong>Keep it invite-only</strong><small>Only people with your invitation can join.</small></span><span className={`od-switch ${isPrivate ? "od-on" : ""}`} /></button>
@@ -108,7 +108,7 @@ export function PrejoinDialog({ open, onOpenChange, roomName, displayName, onDis
       <label className="od-label" htmlFor="od-display-name">Display name</label>
       <input id="od-display-name" className="od-input od-standalone-input" minLength={2} maxLength={32} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" autoComplete="nickname" required />
       <button className="od-toggle-row" type="button" role="switch" aria-checked={microphone} onClick={() => setMicrophone(!microphone)}><span className="od-toggle-icon">{microphone ? <Mic size={18} /> : <MicOff size={18} />}</span><span className="od-toggle-copy"><strong>Join with your microphone {microphone ? "on" : "off"}</strong><small>You can change this any time in the room.</small></span><span className={`od-switch ${microphone ? "od-on" : ""}`} /></button>
-      {preview ? <Notice>Preview is a local experience. Your mic stays on this device; example members are not on a call.</Notice> : <p className="od-privacy-note"><ShieldCheck size={14} />Your browser will ask before accessing your microphone.</p>}
+      {preview ? <Notice>Preview is local. Your microphone and screen stay on this device.</Notice> : <p className="od-privacy-note"><ShieldCheck size={14} />Your browser will ask before accessing your microphone.</p>}
       {error ? <p className="od-error" role="alert">{error}</p> : null}
       <SubmitButton busy={busy}>{busy ? "Getting you connected…" : preview ? "Enter preview room" : "Join voice room"}</SubmitButton>
     </form>
