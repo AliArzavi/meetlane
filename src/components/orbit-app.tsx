@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, LoaderCircle, LockKeyhole, MessageSquareText,
-  Plus, Search, Send, Settings2, TriangleAlert, Volume2, X,
+  Plus, Search, Settings2, Sparkles, TriangleAlert, Volume2, X,
 } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
@@ -17,9 +17,10 @@ import { useVoiceRoom, type VoiceParticipant } from "@/hooks/use-voice-room";
 import { parseMeetingReference, readMeetingLink, roomIdSchema, type MeetingReference } from "@/lib/validation";
 import { playUiSound, setUiSoundsEnabled } from "@/lib/sounds";
 import { LeftMeeting, MeetingLobby, MeetingPrejoin } from "./meeting-entry";
+import { ChatPanelBody } from "./chat-panel";
 import { AdmitCard, CallStage, ControlBar, InfoPanel, MeetingReadyCard, PeoplePanel, SidePanel, type CallPanel, type HostTools } from "./meeting-call";
 import { Avatar, OrbitLogo, Tip, clockLabel } from "./meeting-ui";
-import { CreateRoomDialog, HelpDialog, InviteDialog, SettingsDialog, type SettingsTab } from "./orbit-dialogs";
+import { CreateRoomDialog, HelpDialog, InviteDialog, PresentDialog, SettingsDialog, type SettingsTab } from "./orbit-dialogs";
 import { DEFAULT_SETTINGS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, readSettings, type MeetingSettings, type ShortcutAction } from "@/lib/settings";
 import { Dialog } from "./ui/dialog";
 
@@ -80,11 +81,12 @@ export function OrbitApp() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("audio");
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [trayOpen, setTrayOpen] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [panel, setPanel] = useState<CallPanel | null>(null);
-  const [dialog, setDialog] = useState<"create" | "invite" | "settings" | "help" | "search" | "saved" | "explore" | null>(null);
+  const [dialog, setDialog] = useState<"create" | "invite" | "settings" | "help" | "search" | "saved" | "explore" | "present" | null>(null);
   const [search, setSearch] = useState("");
   const [saved, setSaved] = useState<ChatMessage[]>([]);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -97,7 +99,6 @@ export function OrbitApp() {
   const [startupAttempt, setStartupAttempt] = useState(0);
   const [startupError, setStartupError] = useState("");
   const [incomingLinkError, setIncomingLinkError] = useState("");
-  const chatEnd = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const roomLoadGeneration = useRef(0);
   const selectionGeneration = useRef(0);
@@ -168,6 +169,23 @@ export function OrbitApp() {
     try { localStorage.setItem("orbit.profile", JSON.stringify({ name: displayName, ...settings })); } catch { /* storage may be unavailable */ }
   }, [ready, displayName, settings]);
   useEffect(() => { setUiSoundsEnabled(settings.sounds); }, [settings.sounds]);
+  // Tell open tabs when a newer version has been deployed.
+  useEffect(() => {
+    const build = process.env.NEXT_PUBLIC_BUILD_ID;
+    if (!build || build === "dev") return;
+    const check = async () => {
+      try {
+        const response = await fetch("/api/version", { cache: "no-store" });
+        const { version } = await response.json() as { version?: string };
+        if (version && version !== "dev" && version !== build) setUpdateAvailable(true);
+      } catch { /* offline or static preview */ }
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") void check(); };
+    const timer = setInterval(() => void check(), 120_000);
+    document.addEventListener("visibilitychange", onVisible);
+    void check();
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, []);
   useEffect(() => { setNow(new Date()); const timer = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(timer); }, []);
 
   useEffect(() => {
@@ -199,7 +217,6 @@ export function OrbitApp() {
     return () => { cancelled = true; stop(); };
   }, [activeRoom.id, preview, ready, notify]); // room metadata changes do not reload the conversation
 
-  useEffect(() => { if (panel === "chat") chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages.length, panel]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), 5000); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => { if (voice.error) notify(voice.error, "error"); }, [voice.error, notify]);
   useEffect(() => { if (panel === "chat") setChatSeenAt(new Date().toISOString()); }, [panel, messages.length]);
@@ -239,6 +256,8 @@ export function OrbitApp() {
     const joined = [...current.values()].filter((person) => !person.isLocal && !previous.has(person.id));
     const leftPeople = [...previous.values()].filter((person) => !person.isLocal && !current.has(person.id));
     const hands = [...current.values()].filter((person) => !person.isLocal && person.handRaised && !previous.get(person.id)?.handRaised);
+    const renamed = [...current.values()].filter((person) => !person.isLocal && previous.has(person.id) && previous.get(person.id)!.name !== person.name);
+    if (renamed.length) notify(`${previous.get(renamed[0].id)!.name} is now ${renamed[0].name}`, "info");
     if (hands.length) { playUiSound("hand"); notify(`${hands.map((person) => person.name).join(", ")} raised a hand`, "info"); }
     else if (joined.length) { playUiSound("personJoined"); notify(joined.length === 1 ? `${joined[0].name} joined` : `${joined.length} people joined`, "info"); }
     else if (leftPeople.length) { playUiSound("personLeft"); notify(leftPeople.length === 1 ? `${leftPeople[0].name} left the meeting` : `${leftPeople.length} people left`, "info"); }
@@ -299,9 +318,10 @@ export function OrbitApp() {
     if (patch.videoQuality !== undefined) void runVoice(() => voice.setVideoQuality(patch.videoQuality!));
   }, [connected, runVoice, voice]);
   const toggleSound = useCallback(() => { playUiSound(voice.deafened || voice.audioBlocked ? "unmute" : "mute"); voice.toggleDeafen(); }, [voice]);
+  /** Stops presenting right away; starting opens the Present dialog first. */
   const togglePresent = useCallback(() => {
-    const stopping = voice.screenSharing;
-    void runVoice(async () => { await voice.toggleScreenShare(); if (stopping) playUiSound("presentStop"); });
+    if (voice.screenSharing) { void runVoice(async () => { await voice.toggleScreenShare(); playUiSound("presentStop"); }); return; }
+    setDialog("present");
   }, [runVoice, voice]);
   const toggleHand = useCallback(() => { if (!voice.handRaised) playUiSound("hand"); voice.toggleHand(); }, [voice]);
   const togglePanel = useCallback((next: CallPanel) => setPanel((current) => current === next ? null : next), []);
@@ -526,29 +546,10 @@ export function OrbitApp() {
   const meetingClock = clockLabel(now);
   const view = left && !connected && activeRoom.id ? "left" : !activeRoom.id ? "home" : connected ? "call" : "prejoin";
 
+  const isMine = useCallback((message: ChatMessage) => message.userId === userId || sentIds.current.has(message.id), [userId]);
+  const isSaved = useCallback((message: ChatMessage) => saved.some((item) => item.id === message.id), [saved]);
   const chatPanel = <SidePanel title={PANEL_TITLES.chat} onClose={() => setPanel(null)}>
-    <p className="chat-notice">{preview ? "Messages stay in this browser’s local preview." : "Messages are saved with this meeting and visible to everyone in it."}</p>
-    <div className="messages-scroll" role="log" aria-label="Messages" aria-live="polite">
-      {messages.map((message, index) => {
-        const previous = messages[index - 1];
-        const grouped = previous && previous.userId === message.userId && new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() < 5 * 60_000;
-        const isSaved = saved.some((m) => m.id === message.id);
-        const mine = message.userId === userId || sentIds.current.has(message.id);
-        return <article className={cn("chat-message", grouped && "is-grouped", mine && "is-mine")} key={message.id}>
-          {!grouped && <div className="message-meta"><strong>{mine ? "You" : message.author}</strong><ChatTime date={message.createdAt} /></div>}
-          <div className="message-line"><p dir="auto">{message.body}</p><button className={cn("save-message", isSaved && "is-saved")} aria-label={isSaved ? "Unsave message" : "Save message"} onClick={() => toggleSaved(message)}><Bookmark size={14} fill={isSaved ? "currentColor" : "none"} /></button></div>
-        </article>;
-      })}
-      {!messages.length && <div className="chat-empty"><span><MessageSquareText size={26} /></span><p>No messages yet</p><small>Say hello to everyone in the meeting.</small></div>}
-      <div ref={chatEnd} />
-    </div>
-    <form className="chat-composer-wrap" onSubmit={(event) => void handleSend(event)}>
-      <div className="chat-composer">
-        <textarea ref={textarea} value={draft} dir="auto" onChange={(event) => setDraft(event.target.value)} placeholder="Send a message" maxLength={2000} aria-label="Message" rows={1} disabled={!ready || !activeRoom.id} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } }} />
-        <button className="send-button" type="submit" disabled={!ready || !activeRoom.id || !draft.trim() || sending} aria-label="Send message">{sending ? <LoaderCircle size={19} className="spin" /> : <Send size={19} />}</button>
-      </div>
-      {draft.length > 1800 && <span className="composer-hint">{draft.length}/2000 characters</span>}
-    </form>
+    <ChatPanelBody messages={messages} isMine={isMine} isSaved={isSaved} onToggleSaved={toggleSaved} draft={draft} onDraftChange={setDraft} onSend={() => void handleSend()} sending={sending} disabled={!ready || !activeRoom.id} preview={preview} textareaRef={textarea} />
   </SidePanel>;
 
   return <Tooltip.Provider><div className={cn("meet-app", `view-${view}`, connected && "in-call", panel && "has-panel")}>
@@ -586,12 +587,22 @@ export function OrbitApp() {
       onMic={toggleMic} onCamera={toggleCamera} onVideoSettings={() => openSettings("video")} onAudioSettings={() => openSettings("audio")} onSound={toggleSound} onPresent={togglePresent} onHand={toggleHand} onReaction={voice.sendReaction} onLeave={() => void leave()} onPanel={togglePanel} onSettings={() => openSettings()} onHelp={() => setDialog("help")} onSaved={() => setDialog("saved")} />}
     <CreateRoomDialog open={dialog === "create"} onOpenChange={(open) => !open && setDialog(null)} onCreate={handleCreate} />
     <InviteDialog open={dialog === "invite" && Boolean(activeRoom.id)} onOpenChange={(open) => !open && setDialog(null)} inviteUrl={inviteUrl} roomName={activeRoom.name} preview={preview} />
-    <SettingsDialog open={dialog === "settings"} onOpenChange={(open) => !open && setDialog(null)} initialTab={settingsTab} inCall={connected} displayName={displayName} onDisplayNameChange={setDisplayName}
+    <SettingsDialog open={dialog === "settings"} onOpenChange={(open) => !open && setDialog(null)} initialTab={settingsTab} inCall={connected} displayName={displayName} onDisplayNameChange={(name) => {
+        setDisplayName(name);
+        if (connected) void voice.setDisplayName(name);
+        if (!preview) void ensureSession(name).catch(() => {});
+      }}
       settings={settings} onSettingsChange={updateSettings} noiseStatus={voice.noiseStatus} />
+    <PresentDialog open={dialog === "present" && connected} onOpenChange={(open) => !open && setDialog(null)} settings={settings} onPresent={(choice) => {
+      setDialog(null);
+      setSettings((current) => ({ ...current, screenSurface: choice.surface, screenQuality: choice.quality, screenAudio: choice.audio }));
+      void runVoice(() => voice.toggleScreenShare(choice));
+    }} />
     <HelpDialog open={dialog === "help"} onOpenChange={(open) => !open && setDialog(null)} shortcuts={settings.shortcuts} enabled={settings.shortcutsEnabled} onCustomize={() => openSettings("shortcuts")} />
     <Dialog open={dialog === "search"} onOpenChange={(open) => !open && setDialog(null)} title="Search" description="Find a meeting or a message."><div className="global-search"><Search size={19} /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search meetings and messages" aria-label="Search rooms and messages" /></div><div className="search-results"><span className="results-label">MEETINGS</span>{filteredRooms.map((room) => <button key={room.id} className="search-result" onClick={() => { void selectRoom(room); setDialog(null); }}><Volume2 size={18} /><div><strong>{room.name}</strong><span>{room.description}</span></div><ArrowUpRight size={15} /></button>)}{filteredMessages.length > 0 && <span className="results-label">MESSAGES</span>}{filteredMessages.map((message) => <button key={message.id} className="search-result" onClick={() => { setPanel("chat"); setDialog(null); }}><MessageSquareText size={17} /><div><strong>{message.author}</strong><span>{message.body}</span></div></button>)}{!filteredRooms.length && !filteredMessages.length && <p className="empty-dialog">No results. Try another word.</p>}</div></Dialog>
     <Dialog open={dialog === "saved"} onOpenChange={(open) => !open && setDialog(null)} title="Saved messages" description="Messages you’ve kept for later."><div className="saved-messages">{saved.length ? saved.map((message) => <article key={message.id}><Bookmark size={17} /><div><strong>{message.author}</strong><p dir="auto">{message.body}</p><ChatTime date={message.createdAt} /></div><button className="icon-button" aria-label="Remove saved message" onClick={() => toggleSaved(message)}><X size={15} /></button></article>) : <div className="dialog-empty-art"><Bookmark size={25} /><p>Save a message from the chat to find it here.</p></div>}</div></Dialog>
     <Dialog open={dialog === "explore"} onOpenChange={(open) => !open && setDialog(null)} title="Your meetings" description="Choose a meeting or start a new one."><div className="explore-rooms">{rooms.map((room) => <button key={room.id} onClick={() => { void selectRoom(room); setDialog(null); }}><span className="explore-room-icon">{room.isPrivate ? <LockKeyhole size={20} /> : <Volume2 size={20} />}</span><div><strong>{room.name}</strong><p>{room.description}</p></div>{activeRoom.id === room.id ? <Check size={18} /> : <ArrowUpRight size={18} />}</button>)}<button className="explore-create" onClick={() => setDialog("create")}><Plus size={20} /><strong>New meeting</strong></button></div></Dialog>
+    {updateAvailable && <div className="update-banner" role="status"><Sparkles size={16} /><span>A new version of Orbit Meet is ready.</span><button onClick={() => window.location.reload()}>{connected ? "Reload (leaves the call)" : "Reload"}</button><button className="update-dismiss" aria-label="Later" onClick={() => setUpdateAvailable(false)}><X size={15} /></button></div>}
     {toast && <div key={toast.id} className={cn("toast", toast.type === "error" && "toast-error")} role={toast.type === "error" ? "alert" : "status"}>{toast.type === "error" ? <TriangleAlert size={18} /> : toast.type === "info" ? <MessageSquareText size={18} /> : <Check size={18} />}<span>{toast.text}</span><button aria-label="Dismiss notification" onClick={() => setToast(null)}><X size={15} /></button></div>}
   </div></Tooltip.Provider>;
 }

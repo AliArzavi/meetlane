@@ -1,6 +1,7 @@
 export type NoiseMode = "off" | "standard" | "strong" | "max";
 export type VideoQuality = "360" | "720" | "1080";
 export type ScreenQuality = "text" | "motion";
+export type ScreenSurface = "browser" | "window" | "monitor";
 /** What is actually filtering the microphone right now. */
 export type NoiseStatus = "off" | "browser" | "keyboard-gate" | "krisp" | "krisp-voices";
 
@@ -44,6 +45,7 @@ export interface MeetingSettings {
   mirrorVideo: boolean;
   screenQuality: ScreenQuality;
   screenAudio: boolean;
+  screenSurface: ScreenSurface;
   sounds: boolean;
   shortcutsEnabled: boolean;
   shortcuts: Record<ShortcutAction, string>;
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: MeetingSettings = {
   mirrorVideo: true,
   screenQuality: "text",
   screenAudio: true,
+  screenSurface: "browser",
   sounds: true,
   shortcutsEnabled: true,
   shortcuts: DEFAULT_SHORTCUTS,
@@ -82,6 +85,7 @@ export function readSettings(stored: Record<string, unknown> | null | undefined)
     mirrorVideo: flag(value.mirrorVideo, DEFAULT_SETTINGS.mirrorVideo),
     screenQuality: pick(value.screenQuality, ["text", "motion"], DEFAULT_SETTINGS.screenQuality),
     screenAudio: flag(value.screenAudio, DEFAULT_SETTINGS.screenAudio),
+    screenSurface: pick(value.screenSurface, ["browser", "window", "monitor"], DEFAULT_SETTINGS.screenSurface),
     sounds: flag(value.sounds, DEFAULT_SETTINGS.sounds),
     shortcutsEnabled: flag(value.shortcutsEnabled, DEFAULT_SETTINGS.shortcutsEnabled),
     shortcuts: readShortcuts(value.shortcuts),

@@ -22,7 +22,7 @@ import {
   type VideoCaptureOptions,
 } from "livekit-client";
 import { KeyboardGateProcessor } from "@/lib/keyboard-gate";
-import type { MeetingSettings, NoiseMode, NoiseStatus, VideoQuality } from "@/lib/settings";
+import type { MeetingSettings, NoiseMode, NoiseStatus, ScreenQuality, ScreenSurface, VideoQuality } from "@/lib/settings";
 
 export type VoiceConnectionState = "disconnected" | "connecting" | "connected" | "reconnecting";
 
@@ -746,13 +746,15 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
     if (!value) void roomRef.current?.startAudio().catch(() => {});
   }, [audioBlocked]);
 
-  const toggleScreenShare = useCallback(async () => {
+  const toggleScreenShare = useCallback(async (choice?: { quality: ScreenQuality; audio: boolean; surface: ScreenSurface }) => {
     if (connectionRef.current !== "connected") throw new Error("Join the room before sharing your screen.");
     const generation = generationRef.current;
     if (screenPendingRef.current === generation) return;
     screenPendingRef.current = generation;
     setError(null);
-    const { screenQuality, screenAudio } = settingsRef.current;
+    const screenQuality = choice?.quality ?? settingsRef.current.screenQuality;
+    const screenAudio = choice?.audio ?? settingsRef.current.screenAudio;
+    const displaySurface = choice?.surface ?? settingsRef.current.screenSurface;
     const motion = screenQuality === "motion";
     const frameRate = motion ? 30 : 15;
     try {
@@ -764,7 +766,7 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
           return;
         }
         if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("Screen sharing is not supported by this browser. Try a desktop browser over HTTPS or localhost.");
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate }, audio: screenAudio });
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate, displaySurface }, audio: screenAudio });
         if (generation !== generationRef.current || !mountedRef.current) { stream.getTracks().forEach((track) => track.stop()); return; }
         const track = stream.getVideoTracks()[0];
         if (!track) { stream.getTracks().forEach((item) => item.stop()); return; }
@@ -785,6 +787,7 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
           // Shared tab/system audio is music or video, not a voice: send it untouched.
           audio: screenAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
           contentHint: motion ? "motion" : "detail",
+          video: { displaySurface },
           selfBrowserSurface: "exclude",
           surfaceSwitching: "include",
           systemAudio: screenAudio ? "include" : "exclude",
@@ -820,6 +823,20 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
     if (room) { publishSignal(room, { type: "hand", raised }); syncRoom(room); }
     else updatePreviewLocal({ handRaised: raised });
   }, [publishSignal, syncRoom, updatePreviewLocal]);
+
+  /** Renames you in the live call; everyone sees the new name right away. */
+  const setDisplayName = useCallback(async (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    participantNameRef.current = clean;
+    const room = roomRef.current;
+    if (room) {
+      await room.localParticipant.setName(clean).catch(() => {});
+      syncRoom(room);
+    } else if (connectionRef.current === "connected") {
+      updatePreviewLocal({ name: clean });
+    }
+  }, [syncRoom, updatePreviewLocal]);
 
   const sendReaction = useCallback((emoji: string) => {
     if (!(REACTION_EMOJIS as readonly string[]).includes(emoji)) return;
@@ -953,7 +970,7 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
 
   return {
     participants, connectionState, error, removedByHost, microphoneEnabled, cameraEnabled, deafened, audioBlocked, screenSharing, screenTracks, handRaised, reactions, levels, noiseStatus,
-    connect, disconnect, toggleMicrophone, toggleCamera, toggleDeafen, toggleScreenShare, toggleHand, sendReaction,
+    connect, disconnect, setDisplayName, toggleMicrophone, toggleCamera, toggleDeafen, toggleScreenShare, toggleHand, sendReaction,
     setInputDevice, setOutputDevice, setCameraDevice, setVideoQuality, setNoiseMode,
   };
 }

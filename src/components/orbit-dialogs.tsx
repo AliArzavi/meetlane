@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, AudioLines, Bell, Check, Command, RotateCcw, ChevronDown, Copy, FlipHorizontal2, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Sparkles, Video, VideoOff, Volume2 } from "lucide-react";
-import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, type MeetingSettings, type NoiseMode, type NoiseStatus, type ScreenQuality, type ShortcutAction, type VideoQuality } from "@/lib/settings";
+import { AppWindow, ArrowRight, AudioLines, Bell, Check, Command, PanelTop, RotateCcw, ChevronDown, Copy, FlipHorizontal2, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Sparkles, Video, VideoOff, Volume2 } from "lucide-react";
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, type MeetingSettings, type NoiseMode, type NoiseStatus, type ScreenQuality, type ScreenSurface, type ShortcutAction, type VideoQuality } from "@/lib/settings";
 import { Dialog } from "./ui/dialog";
 import "./orbit-dialogs.css";
 
@@ -362,5 +362,36 @@ export function HelpDialog({ open, onOpenChange, shortcuts, enabled, onCustomize
       <div className="od-shortcut"><span>Close a dialog</span><span className="od-key-group"><kbd>Esc</kbd></span></div>
     </div>
     <button type="button" className="od-secondary od-reset" onClick={onCustomize}><Command size={15} />Customize shortcuts</button>
+  </Dialog>;
+}
+
+const SURFACES: { value: ScreenSurface; title: string; text: string; icon: ReactNode }[] = [
+  { value: "browser", title: "A tab", text: "Best for videos and sound", icon: <PanelTop size={26} /> },
+  { value: "window", title: "A window", text: "One app, like slides or code", icon: <AppWindow size={26} /> },
+  { value: "monitor", title: "Entire screen", text: "Everything on your display", icon: <Monitor size={26} /> },
+];
+
+/** Asked before presenting: what to share, how sharp, and with or without sound. */
+export function PresentDialog({ open, onOpenChange, settings, onPresent }: ControlledDialog & {
+  settings: MeetingSettings;
+  onPresent: (choice: { surface: ScreenSurface; quality: ScreenQuality; audio: boolean }) => void;
+}) {
+  const [surface, setSurface] = useState<ScreenSurface>(settings.screenSurface);
+  const [quality, setQuality] = useState<ScreenQuality>(settings.screenQuality);
+  const [audio, setAudio] = useState(settings.screenAudio);
+  useEffect(() => { if (open) { setSurface(settings.screenSurface); setQuality(settings.screenQuality); setAudio(settings.screenAudio); } }, [open, settings.screenSurface, settings.screenQuality, settings.screenAudio]);
+  const audioHint = !audio ? "Only your screen is shared." : surface === "browser" ? "The tab’s sound is shared too." : surface === "monitor" ? "Your computer’s sound is shared where the browser allows it (Windows and ChromeOS)." : "Most browsers can’t share a window’s sound. Pick a tab for sound.";
+
+  return <Dialog open={open} onOpenChange={onOpenChange} title="Present your screen" description="Choose what to share. Your browser will ask you to pick it next." className="od-present-dialog">
+    <div className="od-surfaces" role="radiogroup" aria-label="What to share">{SURFACES.map((item) => <button key={item.value} type="button" role="radio" aria-checked={surface === item.value} className={surface === item.value ? "od-surface-on" : ""} onClick={() => setSurface(item.value)}>
+      <span className="od-surface-art">{item.icon}</span><strong>{item.title}</strong><small>{item.text}</small>
+    </button>)}</div>
+    <h3 className="od-section-title">Optimize for</h3>
+    <Choice label="Screen share quality" value={quality} options={SCREEN_OPTIONS} onChange={setQuality} />
+    <Toggle icon={<Volume2 size={18} />} title="Share audio" text={audioHint} checked={audio} onChange={setAudio} />
+    <div className="od-present-actions">
+      <button type="button" className="od-secondary od-plain" onClick={() => onOpenChange(false)}>Cancel</button>
+      <button type="button" className="od-primary" onClick={() => onPresent({ surface, quality, audio })}><MonitorUp size={18} />Present</button>
+    </div>
   </Dialog>;
 }

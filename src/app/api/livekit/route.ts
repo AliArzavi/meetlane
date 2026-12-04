@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       ttl: "10m",
     });
     token.addGrant({
-      room: body.data.roomId, roomJoin: true, canSubscribe: true, canPublish: true, canPublishData: true,
+      room: body.data.roomId, roomJoin: true, canSubscribe: true, canPublish: true, canPublishData: true, canUpdateOwnMetadata: true,
       canPublishSources: [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO],
     });
     return NextResponse.json({ token: await token.toJwt(), serverUrl: process.env.LIVEKIT_URL }, { headers: noStore });

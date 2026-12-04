@@ -4,22 +4,38 @@ import type { CSSProperties, ReactNode } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
 
-const AVATAR_COLORS = ["#1a73e8", "#e8710a", "#188038", "#d93025", "#9334e6", "#007b83", "#c5221f", "#b06000", "#5f6368", "#e52592"];
+/** Hand-picked hues that look good as gradients with white text. */
+const AVATAR_HUES = [214, 262, 291, 330, 352, 14, 28, 152, 168, 188, 200, 236];
 
-export function initials(name: string) {
-  return (name.trim() || "Guest").split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toUpperCase();
-}
-
-export function avatarColor(name: string) {
+function nameHash(name: string) {
   let hash = 0;
   for (const char of name.trim().toLowerCase() || "guest") hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  return hash;
+}
+
+/** One letter, like Meet: the first letter of the first name (works for Persian, Arabic and emoji too). */
+export function initials(name: string) {
+  const first = (name.trim() || "Guest").split(/\s+/)[0];
+  const letter = typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(first)[Symbol.iterator]().next().value?.segment
+    : Array.from(first)[0];
+  return (letter ?? "G").toLocaleUpperCase();
+}
+
+/** The person's main color, used for tile backgrounds. */
+export function avatarColor(name: string) {
+  return `hsl(${AVATAR_HUES[nameHash(name) % AVATAR_HUES.length]} 70% 52%)`;
+}
+
+export function avatarGradient(name: string) {
+  const hue = AVATAR_HUES[nameHash(name) % AVATAR_HUES.length];
+  return `linear-gradient(145deg, hsl(${hue} 92% 70%) 0%, hsl(${hue} 74% 54%) 48%, hsl(${hue + 16} 72% 40%) 100%)`;
 }
 
 /** Without `size`, the avatar is sized by CSS (width, height and font-size). */
 export function Avatar({ name, size, className, style }: { name: string; size?: number; className?: string; style?: CSSProperties }) {
-  const dimensions = size ? { width: size, height: size, fontSize: Math.round(size * 0.42) } : {};
-  return <span className={cn("avatar", className)} role="img" aria-label={name} style={{ ...dimensions, background: avatarColor(name), ...style }}><span aria-hidden="true">{initials(name)}</span></span>;
+  const dimensions = size ? { width: size, height: size, fontSize: Math.round(size * 0.44) } : {};
+  return <span className={cn("avatar", className)} role="img" aria-label={name} style={{ ...dimensions, background: avatarGradient(name), ...style }}><span aria-hidden="true">{initials(name)}</span></span>;
 }
 
 export function Tip({ label, children, side = "top" }: { label: string; children: ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
