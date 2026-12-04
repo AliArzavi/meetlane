@@ -45,3 +45,15 @@ export function tokenAvailability(env: Record<string, string | undefined>) {
     supabaseConfigured: Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
   };
 }
+
+/** Host actions on someone in the call. The identity is a Supabase user id. */
+export const moderationRequestSchema = z.object({
+  roomId: roomIdSchema,
+  identity: z.uuid(),
+  action: z.enum(["mute", "remove"]),
+}).strict();
+
+/** LiveKit's server API speaks HTTPS on the same host as the WebSocket URL. */
+export function livekitHttpUrl(url: string): string {
+  return url.replace(/^wss:\/\//i, "https://").replace(/^ws:\/\//i, "http://");
+}

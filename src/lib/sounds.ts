@@ -6,7 +6,7 @@
  */
 export type UiSound =
   | "join" | "leave" | "mute" | "unmute" | "hand" | "message"
-  | "personJoined" | "personLeft" | "presentStart" | "presentStop" | "reaction";
+  | "personJoined" | "personLeft" | "presentStart" | "presentStop" | "reaction" | "knock";
 
 type Note = { frequency: number; start: number; duration: number; type?: OscillatorType; gain?: number; glide?: number };
 
@@ -48,6 +48,12 @@ const SOUNDS: Record<UiSound, Note[]> = {
   presentStop: [
     { frequency: 987.77, start: 0, duration: 0.12, gain: 0.55 },
     { frequency: 659.25, start: 0.08, duration: 0.26, gain: 0.5 },
+  ],
+  // Two soft knocks when someone asks to join.
+  knock: [
+    { frequency: 783.99, start: 0, duration: 0.12, type: "triangle", gain: 0.9 },
+    { frequency: 783.99, start: 0.16, duration: 0.12, type: "triangle", gain: 0.9 },
+    { frequency: 1046.5, start: 0.34, duration: 0.3, gain: 0.6 },
   ],
   reaction: [{ frequency: 1567.98, start: 0, duration: 0.12, gain: 0.35, glide: 1760 }],
 };

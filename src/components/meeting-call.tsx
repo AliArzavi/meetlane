@@ -4,10 +4,11 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
 import {
   Check, ChevronUp, CircleHelp, Copy, Hand, Headphones, HeadphoneOff, Info, Keyboard, Link2, LockKeyhole,
   Maximize2, MessageSquareText, Mic, MicOff, Minimize2, Monitor, MonitorUp, MoreVertical, PhoneOff, Pin, PinOff,
-  Bookmark, Settings2, SignalLow, Smile, UserPlus, Users, Video, VideoOff, Volume2, X,
+  Bookmark, Crown, DoorOpen, LoaderCircle, Settings2, ShieldCheck, SignalLow, Smile, UserMinus, UserPlus, Users, Video, VideoOff, Volume2, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { OrbitRoom } from "@/lib/backend";
+import type { JoinRequest, OrbitRoom } from "@/lib/backend";
+import type { ShortcutAction } from "@/lib/settings";
 import {
   REACTION_EMOJIS, useAudioLevel, type AudioLevelStore, type VoiceParticipant, type VoiceReaction, type VoiceScreenTrack,
 } from "@/hooks/use-voice-room";
@@ -129,11 +130,13 @@ export function CallStage({ participants, levels, screenTracks, preview, pinnedI
 
 export function ControlBar(props: {
   clock: string; meetingName: string; microphoneEnabled: boolean; cameraEnabled: boolean; deafened: boolean; audioBlocked: boolean; screenSharing: boolean;
-  handRaised: boolean; panel: CallPanel | null; unread: number; participantCount: number; savedCount: number;
+  handRaised: boolean; panel: CallPanel | null; unread: number; participantCount: number; savedCount: number; waitingCount: number;
+  trayOpen: boolean; onTray: () => void; hints: Partial<Record<ShortcutAction, string>>;
   onMic: () => void; onCamera: () => void; onVideoSettings: () => void; onAudioSettings: () => void; onSound: () => void; onPresent: () => void; onHand: () => void; onReaction: (emoji: string) => void;
   onLeave: () => void; onPanel: (panel: CallPanel) => void; onSettings: () => void; onHelp: () => void; onSaved: () => void;
 }) {
-  const [trayOpen, setTrayOpen] = useState(false);
+  const { trayOpen, hints } = props;
+  const tip = (label: string, action: ShortcutAction) => hints[action] ? `${label} (${hints[action]})` : label;
   const [menuOpen, setMenuOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const soundOff = props.deafened || props.audioBlocked;
@@ -160,16 +163,16 @@ export function ControlBar(props: {
     <div className="control-center">
       <div className={cn("split-control", !props.microphoneEnabled && "is-off")}>
         <Tip label="Audio settings"><button className="split-caret" aria-label="Audio settings" onClick={props.onAudioSettings}><ChevronUp size={18} /></button></Tip>
-        <Tip label={props.microphoneEnabled ? "Turn off microphone (M)" : "Turn on microphone (M)"}><button className="round-control" aria-pressed={!props.microphoneEnabled} aria-label={props.microphoneEnabled ? "Turn off microphone" : "Turn on microphone"} onClick={props.onMic}>{props.microphoneEnabled ? <Mic size={21} /> : <MicOff size={21} />}</button></Tip>
+        <Tip label={tip(props.microphoneEnabled ? "Turn off microphone" : "Turn on microphone", "mic")}><button className="round-control" aria-pressed={!props.microphoneEnabled} aria-label={props.microphoneEnabled ? "Turn off microphone" : "Turn on microphone"} onClick={props.onMic}>{props.microphoneEnabled ? <Mic size={21} /> : <MicOff size={21} />}</button></Tip>
       </div>
       <div className={cn("split-control", !props.cameraEnabled && "is-off")}>
         <Tip label="Video settings"><button className="split-caret" aria-label="Video settings" onClick={props.onVideoSettings}><ChevronUp size={18} /></button></Tip>
-        <Tip label={props.cameraEnabled ? "Turn off camera (E)" : "Turn on camera (E)"}><button className="round-control" aria-pressed={!props.cameraEnabled} aria-label={props.cameraEnabled ? "Turn off camera" : "Turn on camera"} onClick={props.onCamera}>{props.cameraEnabled ? <Video size={21} /> : <VideoOff size={21} />}</button></Tip>
+        <Tip label={tip(props.cameraEnabled ? "Turn off camera" : "Turn on camera", "camera")}><button className="round-control" aria-pressed={!props.cameraEnabled} aria-label={props.cameraEnabled ? "Turn off camera" : "Turn on camera"} onClick={props.onCamera}>{props.cameraEnabled ? <Video size={21} /> : <VideoOff size={21} />}</button></Tip>
       </div>
-      <Tip label={soundOff ? "Turn on sound (D)" : "Turn off sound (D)"}><button className={cn("round-control", soundOff && "is-off")} aria-pressed={soundOff} aria-label={soundOff ? "Turn on sound" : "Turn off sound"} onClick={props.onSound}>{soundOff ? <HeadphoneOff size={21} /> : <Headphones size={21} />}</button></Tip>
-      <Tip label="Send a reaction"><button className={cn("round-control", trayOpen && "is-active")} aria-pressed={trayOpen} aria-label="Send a reaction" onClick={() => setTrayOpen((open) => !open)}><Smile size={21} /></button></Tip>
-      <Tip label={props.screenSharing ? "Stop presenting (Shift+S)" : "Present now (Shift+S)"}><button className={cn("round-control", props.screenSharing && "is-active")} aria-pressed={props.screenSharing} aria-label={props.screenSharing ? "Stop presenting" : "Present now"} onClick={props.onPresent}><MonitorUp size={21} /></button></Tip>
-      <Tip label={props.handRaised ? "Lower hand (H)" : "Raise hand (H)"}><button className={cn("round-control", props.handRaised && "is-active")} aria-pressed={props.handRaised} aria-label={props.handRaised ? "Lower hand" : "Raise hand"} onClick={props.onHand}><Hand size={21} /></button></Tip>
+      <Tip label={tip(soundOff ? "Turn on sound" : "Turn off sound", "sound")}><button className={cn("round-control", soundOff && "is-off")} aria-pressed={soundOff} aria-label={soundOff ? "Turn on sound" : "Turn off sound"} onClick={props.onSound}>{soundOff ? <HeadphoneOff size={21} /> : <Headphones size={21} />}</button></Tip>
+      <Tip label={tip("Send a reaction", "reactions")}><button className={cn("round-control", trayOpen && "is-active")} aria-pressed={trayOpen} aria-label="Send a reaction" onClick={props.onTray}><Smile size={21} /></button></Tip>
+      <Tip label={tip(props.screenSharing ? "Stop presenting" : "Present now", "present")}><button className={cn("round-control", props.screenSharing && "is-active")} aria-pressed={props.screenSharing} aria-label={props.screenSharing ? "Stop presenting" : "Present now"} onClick={props.onPresent}><MonitorUp size={21} /></button></Tip>
+      <Tip label={tip(props.handRaised ? "Lower hand" : "Raise hand", "hand")}><button className={cn("round-control", props.handRaised && "is-active")} aria-pressed={props.handRaised} aria-label={props.handRaised ? "Lower hand" : "Raise hand"} onClick={props.onHand}><Hand size={21} /></button></Tip>
       <div className="more-wrap">
         <Tip label="More options"><button className={cn("round-control", menuOpen && "is-pressed")} aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><MoreVertical size={21} /></button></Tip>
         {menuOpen && <div className="call-menu" role="menu">
@@ -187,8 +190,8 @@ export function ControlBar(props: {
     </div>
     <div className="control-side">
       <Tip label="Meeting details"><button className={cn("side-control", props.panel === "info" && "is-active")} aria-pressed={props.panel === "info"} aria-label="Meeting details" onClick={() => props.onPanel("info")}><Info size={22} /></button></Tip>
-      <Tip label="Show everyone"><button className={cn("side-control", props.panel === "people" && "is-active")} aria-pressed={props.panel === "people"} aria-label="Show everyone" onClick={() => props.onPanel("people")}><Users size={22} /><span className="side-badge">{props.participantCount}</span></button></Tip>
-      <Tip label="Chat with everyone (C)"><button className={cn("side-control", props.panel === "chat" && "is-active")} aria-pressed={props.panel === "chat"} aria-label="Chat with everyone" onClick={() => props.onPanel("chat")}><MessageSquareText size={22} />{props.unread > 0 && <span className="side-dot" aria-label={`${props.unread} unread`} />}</button></Tip>
+      <Tip label={tip("Show everyone", "people")}><button className={cn("side-control", props.panel === "people" && "is-active")} aria-pressed={props.panel === "people"} aria-label="Show everyone" onClick={() => props.onPanel("people")}><Users size={22} /><span className={cn("side-badge", props.waitingCount > 0 && "is-waiting")}>{props.waitingCount > 0 ? `+${props.waitingCount}` : props.participantCount}</span></button></Tip>
+      <Tip label={tip("Chat with everyone", "chat")}><button className={cn("side-control", props.panel === "chat" && "is-active")} aria-pressed={props.panel === "chat"} aria-label="Chat with everyone" onClick={() => props.onPanel("chat")}><MessageSquareText size={22} />{props.unread > 0 && <span className="side-dot" aria-label={`${props.unread} unread`} />}</button></Tip>
     </div>
   </footer>;
 }
@@ -202,33 +205,75 @@ export function SidePanel({ title, onClose, children }: { title: string; onClose
   </aside>;
 }
 
-function PersonRow({ person, levels }: { person: VoiceParticipant; levels: AudioLevelStore }) {
+export interface HostTools {
+  isHost: boolean;
+  hostId?: string | null;
+  waiting: JoinRequest[];
+  onAdmit: (userId: string) => void;
+  onDeny: (userId: string) => void;
+  onAdmitAll: () => void;
+  onMute: (person: VoiceParticipant) => void;
+  onRemove: (person: VoiceParticipant) => void;
+}
+
+function PersonRow({ person, levels, host }: { person: VoiceParticipant; levels: AudioLevelStore; host?: HostTools }) {
   const level = useAudioLevel(levels, person.id);
   const speaking = !person.isMuted && (level > 0.05 || person.isSpeaking);
+  const isHostPerson = host?.hostId === person.id;
+  const canModerate = host?.isHost && !person.isLocal;
   return <li className="person-row">
     <Avatar name={person.name} size={36} />
-    <div className="person-copy"><strong>{person.name}{person.isLocal && <span> (You)</span>}</strong>{person.isLocal && <small>Meeting participant</small>}</div>
+    <div className="person-copy"><strong>{person.name}{person.isLocal && <span> (You)</span>}</strong>{isHostPerson ? <small className="person-host"><Crown size={12} />Meeting host</small> : person.isLocal && <small>Meeting participant</small>}</div>
     {person.handRaised && <span className="person-hand" title="Hand raised"><Hand size={16} /></span>}
+    {canModerate && <span className="person-actions">
+      {!person.isMuted && <Tip label={`Mute ${person.name}`}><button aria-label={`Mute ${person.name}`} onClick={() => host.onMute(person)}><MicOff size={17} /></button></Tip>}
+      <Tip label={`Remove ${person.name} from the call`}><button className="danger" aria-label={`Remove ${person.name} from the call`} onClick={() => host.onRemove(person)}><UserMinus size={17} /></button></Tip>
+    </span>}
     <span className="person-mic">{person.isMuted ? <MicOff size={18} aria-label="Muted" /> : <SpeakingBars level={level} active={speaking} />}</span>
   </li>;
 }
 
-export function PeoplePanel({ participants, levels, onInvite }: { participants: VoiceParticipant[]; levels: AudioLevelStore; onInvite: () => void }) {
+export function PeoplePanel({ participants, levels, onInvite, host }: { participants: VoiceParticipant[]; levels: AudioLevelStore; onInvite: () => void; host?: HostTools }) {
   const [query, setQuery] = useState("");
   const raised = participants.filter((person) => person.handRaised);
   const visible = participants.filter((person) => person.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const waiting = host?.isHost ? host.waiting : [];
   return <div className="panel-body">
     <button className="pill-button primary panel-cta" onClick={onInvite}><UserPlus size={18} />Add people</button>
     <label className="panel-search"><span className="sr-only">Search for people</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search for people" /></label>
-    {raised.length > 0 && <section className="people-group"><h3>Raised hands<span>{raised.length}</span></h3><ul>{raised.map((person) => <PersonRow key={person.id} person={person} levels={levels} />)}</ul></section>}
+    {waiting.length > 0 && <section className="people-group waiting-group"><h3>Waiting to join<span>{waiting.length}</span></h3>
+      <ul>{waiting.map((request) => <li className="person-row" key={request.userId}>
+        <Avatar name={request.name} size={36} />
+        <div className="person-copy"><strong>{request.name}</strong><small>Asking to join</small></div>
+        <span className="waiting-actions"><button className="pill-button text" onClick={() => host!.onDeny(request.userId)}>Deny</button><button className="pill-button primary" onClick={() => host!.onAdmit(request.userId)}>Admit</button></span>
+      </li>)}</ul>
+      {waiting.length > 1 && <button className="pill-button text admit-all" onClick={host!.onAdmitAll}>Admit all</button>}
+    </section>}
+    {raised.length > 0 && <section className="people-group"><h3>Raised hands<span>{raised.length}</span></h3><ul>{raised.map((person) => <PersonRow key={person.id} person={person} levels={levels} host={host} />)}</ul></section>}
     <section className="people-group"><h3>In the meeting<span>{participants.length}</span></h3>
-      <ul>{visible.map((person) => <PersonRow key={person.id} person={person} levels={levels} />)}</ul>
+      <ul>{visible.map((person) => <PersonRow key={person.id} person={person} levels={levels} host={host} />)}</ul>
       {!visible.length && <p className="panel-empty">No one matches “{query.trim()}”.</p>}
     </section>
   </div>;
 }
 
-export function InfoPanel({ room, inviteUrl, preview }: { room: OrbitRoom; inviteUrl: string; preview: boolean }) {
+/** Meet-style card that pops up for the host when someone asks to join. */
+export function AdmitCard({ requests, onAdmit, onDeny, onViewAll }: { requests: JoinRequest[]; onAdmit: (userId: string) => void; onDeny: (userId: string) => void; onViewAll: () => void }) {
+  const first = requests[0];
+  if (!first) return null;
+  return <div className="admit-card" role="alertdialog" aria-label="Someone wants to join">
+    <span className="admit-icon"><DoorOpen size={20} /></span>
+    {requests.length === 1 ? <>
+      <div className="admit-copy"><strong>Someone wants to join this call</strong><span><Avatar name={first.name} size={24} />{first.name}</span></div>
+      <div className="admit-actions"><button className="pill-button text" onClick={() => onDeny(first.userId)}>Deny entry</button><button className="pill-button primary" onClick={() => onAdmit(first.userId)}>Admit</button></div>
+    </> : <>
+      <div className="admit-copy"><strong>{requests.length} people want to join this call</strong><span>{requests.slice(0, 3).map((request) => request.name).join(", ")}{requests.length > 3 ? "…" : ""}</span></div>
+      <div className="admit-actions"><button className="pill-button primary" onClick={onViewAll}>View all</button></div>
+    </>}
+  </div>;
+}
+
+export function InfoPanel({ room, inviteUrl, preview, isHost, onToggleApproval }: { room: OrbitRoom; inviteUrl: string; preview: boolean; isHost: boolean; onToggleApproval: (value: boolean) => void }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 2400); return () => clearTimeout(timer); }, [copied]);
   return <div className="panel-body">
@@ -240,6 +285,15 @@ export function InfoPanel({ room, inviteUrl, preview }: { room: OrbitRoom; invit
     {room.description && <p className="panel-text">{room.description}</p>}
     <p className="panel-meta">{room.isPrivate ? <LockKeyhole size={16} /> : <Link2 size={16} />}{room.isPrivate ? "Invite only — people need your link to join" : "Anyone with the meeting code can join"}</p>
     {preview && <p className="panel-meta"><CircleHelp size={16} />Local preview: this meeting stays in this browser.</p>}
+    {!preview && <>
+      <div className="panel-divider" />
+      <h3 className="panel-subtitle host-title"><ShieldCheck size={17} />Host controls</h3>
+      {isHost ? <button type="button" role="switch" aria-checked={Boolean(room.requireApproval)} className="host-toggle" onClick={() => onToggleApproval(!room.requireApproval)}>
+        <span><strong>Ask to join</strong><small>People must be admitted by you before they enter the call.</small></span>
+        <span className={cn("mini-switch", room.requireApproval && "is-on")} aria-hidden="true" />
+      </button> : <p className="panel-meta">{room.requireApproval ? <><LockKeyhole size={16} />The host admits each person before they join.</> : <><Users size={16} />Anyone in this meeting can join the call.</>}</p>}
+      {isHost && <p className="panel-meta"><Crown size={16} />You’re the host. You can admit, mute and remove people from the People panel.</p>}
+    </>}
   </div>;
 }
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import {
   AudioPresets,
   ConnectionState,
+  DisconnectReason,
   Participant,
   RemoteParticipant,
   RemoteTrack,
@@ -115,14 +116,18 @@ const deviceOrUndefined = (deviceId: string | undefined) => deviceId && deviceId
  * fight; otherwise the browser suppressor (plus voice isolation where the
  * browser supports it) runs under the keyboard gate.
  */
+const isAiMode = (noise: NoiseMode) => noise === "strong" || noise === "max";
+/** Krisp's best model on desktops; the lighter one on phones and low-power machines. */
+const krispQuality = () => typeof navigator !== "undefined" && !/android|iphone|ipad|mobile/i.test(navigator.userAgent) && (navigator.hardwareConcurrency ?? 4) >= 4 ? "high" : "medium";
+
 function microphoneCapture(deviceId: string | undefined, noise: NoiseMode, krisp: boolean): AudioCaptureOptions {
-  const browserSuppression = noise === "standard" || (noise === "strong" && !krisp);
+  const browserSuppression = noise === "standard" || (isAiMode(noise) && !krisp);
   return {
     deviceId: deviceOrUndefined(deviceId),
     echoCancellation: true,
     noiseSuppression: browserSuppression,
     autoGainControl: true,
-    voiceIsolation: noise === "strong" && !krisp,
+    voiceIsolation: isAiMode(noise) && !krisp,
     channelCount: 1,
     sampleRate: 48000,
   };
@@ -182,6 +187,8 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
   const [handRaised, setHandRaised] = useState(false);
   const [reactions, setReactions] = useState<VoiceReaction[]>([]);
   const [noiseStatus, setNoiseStatus] = useState<NoiseStatus>("off");
+  /** Set when the host removed you, so the app can say so instead of "disconnected". */
+  const [removedByHost, setRemovedByHost] = useState(false);
   const [levels] = useState(createLevelStore);
   const roomRef = useRef<Room | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
@@ -208,6 +215,7 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
   const generationRef = useRef(0);
   const outputDeviceRef = useRef("default");
   const krispRef = useRef<KrispModule | null>(null);
+  const appliedModeRef = useRef<NoiseMode | null>(null);
   const participantNameRef = useRef(displayName);
   const mountedRef = useRef(true);
   const optionsRef = useRef({ displayName, getToken });
@@ -430,19 +438,26 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
     const fallbackStatus: NoiseStatus = noise === "off" ? "off" : "browser";
     if (!track) { if (current()) setNoiseStatus(fallbackStatus); return; }
     const active = track.getProcessor();
-    if (noise !== "strong") {
+    if (!isAiMode(noise)) {
+      appliedModeRef.current = null;
       if (active) await track.stopProcessor().catch(() => {});
       if (current()) setNoiseStatus(fallbackStatus);
       return;
     }
-    if (active?.name === "livekit-noise-filter") { if (current()) setNoiseStatus("krisp"); return; }
+    const voices = noise === "max";
+    if (active?.name === "livekit-noise-filter" && appliedModeRef.current === noise) { if (current()) setNoiseStatus(voices ? "krisp-voices" : "krisp"); return; }
     if (active?.name === "orbit-keyboard-gate" && !krispAvailable()) { if (current()) setNoiseStatus("keyboard-gate"); return; }
     if (krispAvailable() && krispRef.current) {
-      try {
-        await track.setProcessor(krispRef.current.KrispNoiseFilter({ quality: "medium" }));
-        if (current()) setNoiseStatus("krisp");
-        return;
-      } catch { /* fall back to the keyboard gate below */ }
+      // Maximum also removes other voices nearby (background voice cancellation). If the
+      // project's plan doesn't include it, fall back to normal Krisp noise removal.
+      for (const useBVC of voices ? [true, false] : [false]) {
+        try {
+          await track.setProcessor(krispRef.current.KrispNoiseFilter({ quality: krispQuality(), useBVC }));
+          appliedModeRef.current = noise;
+          if (current()) setNoiseStatus(useBVC ? "krisp-voices" : "krisp");
+          return;
+        } catch { /* try the next option */ }
+      }
     }
     if (KeyboardGateProcessor.isSupported()) {
       try {
@@ -470,6 +485,7 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
     const micUnavailable = () => { if (current()) setError("You joined muted because the microphone could not start. Check your browser permissions and audio settings."); };
     const cameraUnavailable = () => { if (current()) setError("Your camera could not start. Check your browser permissions or whether another app is using it."); };
     updateConnection("connecting");
+    setRemovedByHost(false);
     try {
       if (preview) {
         let stream: MediaStream | null = null;
@@ -590,8 +606,9 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
         if (!joined || roomRef.current !== room || !current() || state === ConnectionState.Disconnected) return;
         updateConnection(state === ConnectionState.SignalReconnecting ? "reconnecting" : state as VoiceConnectionState);
       });
-      room.on(RoomEvent.Disconnected, () => {
+      room.on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
         if (!joined || roomRef.current !== room) return;
+        if (mountedRef.current) setRemovedByHost(reason === DisconnectReason.PARTICIPANT_REMOVED);
         generationRef.current += 1;
         roomRef.current = null;
         room.removeAllListeners();
@@ -935,7 +952,7 @@ export function useVoiceRoom({ preview, roomId, displayName, settings, getToken 
   }, []);
 
   return {
-    participants, connectionState, error, microphoneEnabled, cameraEnabled, deafened, audioBlocked, screenSharing, screenTracks, handRaised, reactions, levels, noiseStatus,
+    participants, connectionState, error, removedByHost, microphoneEnabled, cameraEnabled, deafened, audioBlocked, screenSharing, screenTracks, handRaised, reactions, levels, noiseStatus,
     connect, disconnect, toggleMicrophone, toggleCamera, toggleDeafen, toggleScreenShare, toggleHand, sendReaction,
     setInputDevice, setOutputDevice, setCameraDevice, setVideoQuality, setNoiseMode,
   };

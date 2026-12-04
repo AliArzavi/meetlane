@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, AudioLines, Bell, Check, ChevronDown, Copy, FlipHorizontal2, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Sparkles, Video, VideoOff, Volume2 } from "lucide-react";
-import type { MeetingSettings, NoiseMode, NoiseStatus, ScreenQuality, VideoQuality } from "@/lib/settings";
+import { ArrowRight, AudioLines, Bell, Check, Command, RotateCcw, ChevronDown, Copy, FlipHorizontal2, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Sparkles, Video, VideoOff, Volume2 } from "lucide-react";
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, type MeetingSettings, type NoiseMode, type NoiseStatus, type ScreenQuality, type ShortcutAction, type VideoQuality } from "@/lib/settings";
 import { Dialog } from "./ui/dialog";
 import "./orbit-dialogs.css";
 
@@ -81,15 +81,17 @@ export function InviteDialog({ open, onOpenChange, inviteUrl, roomName, preview 
   </Dialog>;
 }
 
-export type SettingsTab = "audio" | "video" | "screen" | "general";
+export type SettingsTab = "audio" | "video" | "screen" | "shortcuts" | "general";
 
 const NOISE_OPTIONS: { value: NoiseMode; title: string; text: string }[] = [
   { value: "off", title: "Off", text: "Send your microphone as it is." },
   { value: "standard", title: "Standard", text: "Reduces steady noise like fans and hum." },
-  { value: "strong", title: "Strong (AI)", text: "Removes keyboard typing, clicks, dogs and background chatter." },
+  { value: "strong", title: "Strong (AI)", text: "Removes keyboard typing, clicks, fans, dogs and traffic." },
+  { value: "max", title: "Maximum (AI)", text: "Strong, plus removes other people talking or a TV near you." },
 ];
 const NOISE_STATUS: Record<NoiseStatus, string> = {
   krisp: "Krisp AI noise filter is active on your microphone.",
+  "krisp-voices": "Krisp AI is removing noise and other voices near you.",
   "keyboard-gate": "Keyboard and click filter is active (Krisp isn’t supported in this browser).",
   browser: "Browser noise suppression is active.",
   off: "No noise filtering.",
@@ -140,6 +142,9 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
   const [level, setLevel] = useState(0);
   const [saved, setSaved] = useState(false);
   const [outputSupported, setOutputSupported] = useState(false);
+  const [permissions, setPermissions] = useState<{ audio?: PermissionState; video?: PermissionState }>({});
+  const [recording, setRecording] = useState<ShortcutAction | null>(null);
+  const [shortcutNote, setShortcutNote] = useState("");
   const streamRef = useRef<MediaStream | null>(null);
   const cameraRef = useRef<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -178,11 +183,53 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
 
   useEffect(() => { if (videoRef.current) videoRef.current.srcObject = cameraTest; }, [cameraTest]);
 
+  // Ask the browser whether access was already granted, so the "allow access" card only shows when it is really needed.
+  useEffect(() => {
+    if (!open || !navigator.permissions?.query) return;
+    let cancelled = false;
+    const statuses: PermissionStatus[] = [];
+    const watch = async (name: "microphone" | "camera", kind: "audio" | "video") => {
+      try {
+        const status = await navigator.permissions.query({ name: name as PermissionName });
+        if (cancelled) return;
+        statuses.push(status);
+        setPermissions((current) => ({ ...current, [kind]: status.state }));
+        status.onchange = () => { setPermissions((current) => ({ ...current, [kind]: status.state })); void refreshDevices(); };
+      } catch { /* this browser can't report the permission; device names decide instead */ }
+    };
+    void watch("microphone", "audio");
+    void watch("camera", "video");
+    const onDeviceChange = () => { void refreshDevices(); };
+    navigator.mediaDevices?.addEventListener?.("devicechange", onDeviceChange);
+    return () => { cancelled = true; statuses.forEach((status) => { status.onchange = null; }); navigator.mediaDevices?.removeEventListener?.("devicechange", onDeviceChange); };
+  }, [open, refreshDevices]);
+
+  // Shortcut recorder: the next key press (with any modifiers) becomes the new shortcut.
+  useEffect(() => {
+    if (!recording) return;
+    const capture = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") { setRecording(null); return; }
+      const combo = comboFromEvent(event);
+      if (!combo) return;
+      const shortcuts = { ...settings.shortcuts };
+      const clash = SHORTCUT_ACTIONS.find(({ action }) => action !== recording && shortcuts[action] === combo);
+      if (clash) { shortcuts[clash.action] = shortcuts[recording]; setShortcutNote(`Swapped with “${clash.label}”.`); }
+      else setShortcutNote("");
+      shortcuts[recording] = combo;
+      onSettingsChange({ shortcuts });
+      setRecording(null);
+    };
+    window.addEventListener("keydown", capture, true);
+    return () => window.removeEventListener("keydown", capture, true);
+  }, [recording, settings.shortcuts, onSettingsChange]);
+
   const microphones = devices.filter((device) => device.kind === "audioinput");
   const speakers = devices.filter((device) => device.kind === "audiooutput");
   const cameras = devices.filter((device) => device.kind === "videoinput");
-  const audioGranted = microphones.some((device) => device.label);
-  const videoGranted = cameras.some((device) => device.label);
+  const audioGranted = microphones.some((device) => device.label) || permissions.audio === "granted";
+  const videoGranted = cameras.some((device) => device.label) || permissions.video === "granted";
 
   async function requestAccess(kind: "audio" | "video") {
     const operation = ++operationRef.current;
@@ -245,15 +292,17 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
     { id: "audio", label: "Audio", icon: <Headphones size={18} /> },
     { id: "video", label: "Video", icon: <Video size={18} /> },
     { id: "screen", label: "Screen share", icon: <MonitorUp size={18} /> },
+    { id: "shortcuts", label: "Shortcuts", icon: <Command size={18} /> },
     { id: "general", label: "General", icon: <SlidersHorizontal size={18} /> },
   ];
 
   return <Dialog open={open} onOpenChange={onOpenChange} title="Settings" className="od-settings-dialog">
     <div className="od-settings-layout">
-      <nav className="od-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">{tabs.map((item) => <button key={item.id} id={`od-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls={`od-panel-${item.id}`} className={tab === item.id ? "od-nav-active" : ""} onClick={() => { stopTest(); setTab(item.id); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
+      <nav className="od-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">{tabs.map((item) => <button key={item.id} id={`od-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls={`od-panel-${item.id}`} className={tab === item.id ? "od-nav-active" : ""} onClick={() => { stopTest(); setRecording(null); setTab(item.id); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
       <div className="od-settings-content" id={`od-panel-${tab}`} role="tabpanel" aria-labelledby={`od-tab-${tab}`} key={tab}>
         {tab === "audio" && <>
-          {!audioGranted && <div className="od-permission-card"><strong>Allow microphone access</strong><p>Your browser only shows device names after you allow access. Your mic turns off right after.</p><button type="button" className="od-secondary" onClick={() => void requestAccess("audio")} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <Mic size={15} />}Allow access</button></div>}
+          {permissions.audio === "denied" ? <div className="od-permission-card od-blocked"><strong>Microphone is blocked</strong><p>Click the lock icon next to the address bar, allow the microphone, then reload the page.</p></div>
+            : !audioGranted && <div className="od-permission-card"><strong>Allow microphone access</strong><p>Your browser only shows device names after you allow access. Your mic turns off right after.</p><button type="button" className="od-secondary" onClick={() => void requestAccess("audio")} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <Mic size={15} />}Allow access</button></div>}
           <DeviceSelect id="od-input-device" icon={<Mic size={14} />} label="Microphone" value={settings.inputDeviceId} devices={microphones} fallback="System default microphone" disabled={!audioGranted || testing} onChange={(id) => onSettingsChange({ inputDeviceId: id })} />
           <DeviceSelect id="od-output-device" icon={<Volume2 size={14} />} label="Speaker" value={settings.outputDeviceId} devices={speakers} fallback="System default speaker" disabled={!audioGranted || !outputSupported} onChange={(id) => onSettingsChange({ outputDeviceId: id })} />
           {!outputSupported && <p className="od-inline-hint">This browser uses your system’s default speaker.</p>}
@@ -279,6 +328,19 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
           <Toggle icon={<Volume2 size={18} />} title="Share audio" text="Include the sound from a tab or your computer when the browser allows it." checked={settings.screenAudio} onChange={(screenAudio) => onSettingsChange({ screenAudio })} />
           <Notice>Changes apply the next time you present. Your own tab is hidden from the picker so you don’t share a mirror of the call.</Notice>
         </>}
+        {tab === "shortcuts" && <>
+          <Toggle icon={<Command size={18} />} title="Keyboard shortcuts" text="Control the call from your keyboard. They pause while you type." checked={settings.shortcutsEnabled} onChange={(shortcutsEnabled) => onSettingsChange({ shortcutsEnabled })} />
+          <div className={`od-shortcut-list ${settings.shortcutsEnabled ? "" : "od-disabled"}`}>
+            {SHORTCUT_ACTIONS.map(({ action, label }) => <div className="od-shortcut-row" key={action}>
+              <span>{label}</span>
+              <button type="button" className={`od-key-button ${recording === action ? "od-recording" : ""}`} disabled={!settings.shortcutsEnabled} aria-label={`Change shortcut for ${label}`} onClick={() => { setShortcutNote(""); setRecording(recording === action ? null : action); }}>
+                {recording === action ? <em>Press keys…</em> : formatCombo(settings.shortcuts[action]).map((key) => <kbd key={key}>{key}</kbd>)}
+              </button>
+            </div>)}
+          </div>
+          <p className="od-inline-hint" role="status">{recording ? "Press the new key or combination. Esc cancels." : shortcutNote || "Click a shortcut to change it. Combinations like Ctrl+Shift+M work too."}</p>
+          <button type="button" className="od-secondary od-reset" onClick={() => { onSettingsChange({ shortcuts: { ...DEFAULT_SHORTCUTS } }); setShortcutNote("Shortcuts reset to defaults."); }}><RotateCcw size={15} />Reset to defaults</button>
+        </>}
         {tab === "general" && <form className="od-form" onSubmit={(event) => { event.preventDefault(); if (name.trim().length < 2) { setError("Your name needs at least 2 characters."); return; } onDisplayNameChange(name.trim()); setSaved(true); setError(""); }}>
           <div className="od-profile-preview"><span className="od-profile-avatar">{(name.trim() || "You").slice(0, 2).toUpperCase()}</span><div><strong>{name.trim() || "Your name"}</strong><span>How you appear in meetings and chat</span></div></div>
           <label className="od-label" htmlFor="od-profile-name">Display name</label>
@@ -293,20 +355,12 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
   </Dialog>;
 }
 
-export function HelpDialog({ open, onOpenChange }: ControlledDialog) {
-  const shortcuts = [
-    { icon: Mic, label: "Turn microphone on or off", keys: ["M"] },
-    { icon: Mic, label: "Turn microphone on or off", keys: ["Ctrl", "D"] },
-    { icon: Video, label: "Turn camera on or off", keys: ["E"] },
-    { icon: Headphones, label: "Turn sound on or off", keys: ["D"] },
-    { icon: Hand, label: "Raise or lower your hand", keys: ["H"] },
-    { icon: MessageSquareText, label: "Open or close chat", keys: ["C"] },
-    { icon: Monitor, label: "Start or stop presenting", keys: ["Shift", "S"] },
-    { icon: Info, label: "Search meetings and messages", keys: ["Ctrl", "K"] },
-    { icon: ArrowRight, label: "Close a dialog", keys: ["Esc"] },
-  ];
-  return <Dialog open={open} onOpenChange={onOpenChange} title="Keyboard shortcuts" description="Quick controls while you're in a room.">
-    <div className="od-shortcuts">{shortcuts.map(({ icon: Icon, label, keys }) => <div className="od-shortcut" key={label + keys.join("+")}><span><Icon size={17} />{label}</span><span className="od-key-group">{keys.map((key) => <kbd key={key}>{key}</kbd>)}</span></div>)}</div>
-    <Notice>Shortcuts work while you're in the room, and pause when you're typing or have a dialog open.</Notice>
+export function HelpDialog({ open, onOpenChange, shortcuts, enabled, onCustomize }: ControlledDialog & { shortcuts: Record<ShortcutAction, string>; enabled: boolean; onCustomize: () => void }) {
+  return <Dialog open={open} onOpenChange={onOpenChange} title="Keyboard shortcuts" description={enabled ? "Quick controls while you're in a call." : "Shortcuts are turned off in Settings."}>
+    <div className="od-shortcuts">{SHORTCUT_ACTIONS.map(({ action, label }) => <div className="od-shortcut" key={action}><span>{label}</span><span className="od-key-group">{formatCombo(shortcuts[action]).map((key) => <kbd key={key}>{key}</kbd>)}</span></div>)}
+      <div className="od-shortcut"><span>Search meetings and messages</span><span className="od-key-group"><kbd>Ctrl</kbd><kbd>K</kbd></span></div>
+      <div className="od-shortcut"><span>Close a dialog</span><span className="od-key-group"><kbd>Esc</kbd></span></div>
+    </div>
+    <button type="button" className="od-secondary od-reset" onClick={onCustomize}><Command size={15} />Customize shortcuts</button>
   </Dialog>;
 }

@@ -150,14 +150,18 @@ interface MeetingPrejoinProps {
   voiceAvailable: boolean;
   settings: MeetingSettings;
   onSettingsChange: (patch: Partial<MeetingSettings>) => void;
-  onJoin: (options: { microphoneEnabled: boolean; cameraEnabled: boolean; displayName: string }) => Promise<void>;
+  /** The host must admit this person before they enter. */
+  askToJoin: boolean;
+  onJoin: (options: { microphoneEnabled: boolean; cameraEnabled: boolean; displayName: string; signal: AbortSignal; onWaiting: () => void }) => Promise<void>;
   onInvite: () => void;
   onOpenSettings: () => void;
 }
 
 const PREVIEW_RESOLUTION = { "360": [640, 360], "720": [1280, 720], "1080": [1920, 1080] } as const;
 
-export function MeetingPrejoin({ room, displayName, preview, voiceAvailable, settings, onSettingsChange, onJoin, onInvite, onOpenSettings }: MeetingPrejoinProps) {
+export function MeetingPrejoin({ room, displayName, preview, voiceAvailable, settings, askToJoin, onSettingsChange, onJoin, onInvite, onOpenSettings }: MeetingPrejoinProps) {
+  const [waiting, setWaiting] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
   const [name, setName] = useState(displayName);
   const [microphone, setMicrophone] = useState(false);
   const [camera, setCamera] = useState<MediaStream | null>(null);
@@ -247,7 +251,7 @@ export function MeetingPrejoin({ room, displayName, preview, voiceAvailable, set
     void refreshDevices();
   }, [refreshDevices, settings.videoQuality]);
 
-  useEffect(() => () => { stopPreview(); stopCamera(); }, [stopPreview, stopCamera]);
+  useEffect(() => () => { stopPreview(); stopCamera(); abortRef.current?.abort(); }, [stopPreview, stopCamera]);
   useEffect(() => { if (videoRef.current) videoRef.current.srcObject = camera; }, [camera]);
   useEffect(() => {
     if (!navigator.mediaDevices?.addEventListener) return;
@@ -293,13 +297,16 @@ export function MeetingPrejoin({ room, displayName, preview, voiceAvailable, set
     // Release the preview devices so the call can open them with call settings.
     stopPreview();
     stopCamera();
-    try { await onJoin({ microphoneEnabled: microphone, cameraEnabled: cameraOn, displayName: name.trim() }); }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try { await onJoin({ microphoneEnabled: microphone, cameraEnabled: cameraOn, displayName: name.trim(), signal: controller.signal, onWaiting: () => setWaiting(true) }); }
     catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not join this meeting. Try again.");
+      const cancelled = cause instanceof DOMException && cause.name === "AbortError";
+      if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not join this meeting. Try again.");
       if (microphone) void startPreview(settings.inputDeviceId).catch(() => setMicrophone(false));
       if (cameraOn) void startCamera(settings.cameraDeviceId).catch(() => {});
     }
-    finally { setJoining(false); }
+    finally { setJoining(false); setWaiting(false); if (abortRef.current === controller) abortRef.current = null; }
   }
 
   const microphones = devices.filter((device) => device.kind === "audioinput" && device.deviceId && device.deviceId !== "default");
@@ -350,12 +357,18 @@ export function MeetingPrejoin({ room, displayName, preview, voiceAvailable, set
       {room.description && <p className="prejoin-description">{room.description}</p>}
       <label className="prejoin-label" htmlFor="meeting-display-name">Your name</label>
       <input id="meeting-display-name" className="prejoin-input" autoComplete="nickname" maxLength={32} required value={name} onChange={(event) => setName(event.target.value)} disabled={joining} placeholder="What’s your name?" />
-      <div className="prejoin-actions">
-        <button className="pill-button primary large join-now" type="submit" disabled={joining || !name.trim()}>{joining ? <><LoaderCircle className="spin" size={18} />Joining…</> : <>{preview ? "Enter preview" : "Join now"}</>}</button>
+      {waiting ? <div className="prejoin-waiting" role="status">
+        <span className="waiting-orb"><span /><span /><span /></span>
+        <strong>Asking to be let in…</strong>
+        <p>You’ll join the call as soon as the host lets you in.</p>
+        <button className="pill-button outline" type="button" onClick={() => abortRef.current?.abort()}>Cancel</button>
+      </div> : <div className="prejoin-actions">
+        <button className="pill-button primary large join-now" type="submit" disabled={joining || !name.trim()}>{joining ? <><LoaderCircle className="spin" size={18} />{askToJoin ? "Asking…" : "Joining…"}</> : <>{preview ? "Enter preview" : askToJoin ? "Ask to join" : "Join now"}</>}</button>
         <button className="pill-button outline large" type="button" disabled={joining} onClick={onInvite}><Link2 size={18} />Invite</button>
-      </div>
+      </div>}
       {error && <p className="entry-error" role="alert">{error}</p>}
-      {!error && <p className="entry-caption">{preview ? "Local preview · Audio and video stay on this device." : !voiceAvailable ? "Voice is currently unavailable. Chat is still available." : `You’ll join with your microphone ${microphone ? "on" : "off"} and camera ${camera ? "on" : "off"}.`}</p>}
+      {!error && !waiting && askToJoin && <p className="entry-caption">The host will be asked to let you in.</p>}
+      {!error && !waiting && !askToJoin && <p className="entry-caption">{preview ? "Local preview · Audio and video stay on this device." : !voiceAvailable ? "Voice is currently unavailable. Chat is still available." : `You’ll join with your microphone ${microphone ? "on" : "off"} and camera ${camera ? "on" : "off"}.`}</p>}
       {settings.noise === "strong" && <p className="prejoin-badge"><Sparkles size={14} />AI noise cancellation is on</p>}
     </form>
   </section>;

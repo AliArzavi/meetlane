@@ -549,3 +549,42 @@ button.brand-link:hover { background: var(--soft); }
 .prejoin-preview.has-video .round-control.large:not(.is-off) { background: #00000055; backdrop-filter: blur(6px); }
 .prejoin-badge { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 12px; border-radius: 14px; background: #e6f4ea; color: #137333; font-size: 12px; font-weight: 500; animation: pop-in .4s .3s var(--ease-bounce) both; }
 .device-pill { max-width: 220px; }
+
+/* ────────────────────────────── Host controls ────────────────────────────── */
+.person-host { display: inline-flex; align-items: center; gap: 4px; color: #b06000 !important; font-weight: 500; }
+.person-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+.person-row:hover .person-actions, .person-row:focus-within .person-actions { opacity: 1; }
+.person-actions button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); }
+.person-actions button:hover { background: var(--soft); color: var(--ink); }
+.person-actions button.danger:hover { background: #fce8e6; color: #b3261e; }
+.waiting-group { padding: 12px 14px; margin-left: -14px; margin-right: -14px; border-radius: 14px; background: #e8f0fe; animation: rise-in .35s var(--ease) both; }
+.waiting-group h3 { color: #0842a0; }
+.waiting-actions { display: flex; gap: 4px; margin-left: auto; }
+.waiting-actions .pill-button { min-height: 34px; padding: 0 14px; }
+.admit-all { margin-top: 4px; }
+.side-badge.is-waiting { background: #fbbc04; color: #202124; animation: pop-in .35s var(--ease-bounce) both; }
+.admit-card { position: absolute; z-index: 8; top: 16px; right: 16px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; width: min(380px, calc(100% - 32px)); padding: 18px 18px 14px; border-radius: 16px; background: #fff; color: #1f1f1f; box-shadow: var(--shadow-3); animation: menu-in .35s var(--ease-bounce) both; --accent: #0b57d0; --accent-text: #fff; --accent-hover: #0842a0; }
+.admit-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #e8f0fe; color: #0b57d0; animation: knock 1.2s ease-in-out 2; }
+@keyframes knock { 0%, 40%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-12deg); } 20% { transform: rotate(12deg); } }
+.admit-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.admit-copy strong { font-weight: 500; font-size: 15px; }
+.admit-copy span { display: flex; align-items: center; gap: 8px; color: #5f6368; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admit-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.host-title { display: flex; align-items: center; gap: 8px; }
+.host-title svg { color: var(--accent); }
+.host-toggle { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; margin: 4px -12px 0; border-radius: 12px; text-align: left; box-sizing: content-box; }
+.host-toggle:hover { background: var(--soft); }
+.host-toggle > span:first-child { display: flex; flex-direction: column; flex: 1; }
+.host-toggle strong { font-weight: 500; font-size: 14px; }
+.host-toggle small { color: var(--muted); font-size: 12px; }
+.mini-switch { position: relative; flex: 0 0 44px; height: 26px; border-radius: 13px; background: #dadce0; transition: background-color .25s; }
+.mini-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: transform .3s var(--ease-bounce); }
+.mini-switch.is-on { background: var(--accent); }
+.mini-switch.is-on::after { transform: translateX(18px); }
+.prejoin-waiting { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; animation: rise-in .4s var(--ease) both; }
+.prejoin-waiting strong { font-size: 17px; font-weight: 500; }
+.prejoin-waiting p { color: var(--muted); font-size: 14px; max-width: 280px; margin-bottom: 6px; }
+.waiting-orb { display: flex; gap: 6px; height: 18px; align-items: center; }
+.waiting-orb span { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: breathe 1.2s ease-in-out infinite; }
+.waiting-orb span:nth-child(2) { animation-delay: .2s; opacity: .75; }
+.waiting-orb span:nth-child(3) { animation-delay: .4s; opacity: .5; }

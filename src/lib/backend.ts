@@ -8,6 +8,15 @@ export interface OrbitRoom {
   category: "voice" | "focus" | "hangout";
   isPrivate: boolean;
   inviteCode?: string;
+  ownerId?: string | null;
+  /** The host must admit people before they can enter the call. */
+  requireApproval?: boolean;
+}
+
+export interface JoinRequest {
+  userId: string;
+  name: string;
+  createdAt: string;
 }
 
 export interface ChatMessage {
@@ -26,6 +35,8 @@ interface RoomRow {
   category: OrbitRoom["category"];
   is_public: boolean;
   invite_code: string;
+  owner_id?: string | null;
+  require_approval?: boolean;
 }
 
 interface MessageRow {
@@ -63,6 +74,8 @@ function toRoom(row: RoomRow): OrbitRoom {
     category: row.category,
     isPrivate: !row.is_public,
     inviteCode: row.invite_code,
+    ownerId: row.owner_id ?? null,
+    requireApproval: row.require_approval === true,
   };
 }
 
@@ -123,10 +136,104 @@ export async function ensureSession(displayName: string): Promise<Session> {
   return currentSession();
 }
 
+const ROOM_COLUMNS = "id,name,description,category,is_public,invite_code,owner_id";
+
 export async function listRooms(): Promise<OrbitRoom[]> {
-  const { data, error } = await requireClient().from("rooms").select("id,name,description,category,is_public,invite_code").order("created_at");
-  if (error) throw new Error("Could not load rooms. Check the Supabase schema and your connection.");
-  return (data as RoomRow[]).map(toRoom);
+  const client = requireClient();
+  let result: { data: unknown; error: { code?: string } | null } = await client.from("rooms").select(`${ROOM_COLUMNS},require_approval`).order("created_at");
+  // Databases without the host-controls migration have no require_approval column yet.
+  if (result.error?.code === "42703") result = await client.from("rooms").select(ROOM_COLUMNS).order("created_at");
+  if (result.error) throw new Error("Could not load rooms. Check the Supabase schema and your connection.");
+  return (result.data as RoomRow[]).map(toRoom);
+}
+
+/** True when the database has no host-controls functions yet (migration not applied). */
+const missingFunction = (error: { code?: string } | null) => error?.code === "PGRST202" || error?.code === "42883";
+
+/** Asks to enter the call. Returns "approved" straight away when no approval is needed. */
+export async function requestToJoin(roomId: string, displayName: string): Promise<"approved" | "pending"> {
+  roomIdSchema.parse(roomId);
+  const name = displayNameSchema.parse(displayName);
+  await currentSession();
+  const { data, error } = await requireClient().rpc("request_to_join", { p_room_id: roomId, p_display_name: name });
+  if (missingFunction(error)) return "approved";
+  if (error) throw new Error("Could not ask to join this call. Please try again.");
+  return data === "approved" ? "approved" : "pending";
+}
+
+/** Waits until the host admits or denies you. Listens live, and checks every few seconds as a fallback. */
+export function waitForAdmission(roomId: string, signal: AbortSignal): Promise<"approved" | "denied"> {
+  roomIdSchema.parse(roomId);
+  const client = requireClient();
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let timer = 0;
+    const channel = client.channel(`admission:${roomId}:${crypto.randomUUID()}`).on("postgres_changes", {
+      event: "*", schema: "public", table: "join_requests", filter: `room_id=eq.${roomId}`,
+    }, () => { void check(); }).subscribe();
+    const finish = (result: "approved" | "denied" | Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearInterval(timer);
+      signal.removeEventListener("abort", abort);
+      void client.removeChannel(channel).catch(() => {});
+      if (result instanceof Error) reject(result); else resolve(result);
+    };
+    const check = async () => {
+      const session = await currentSession().catch(() => null);
+      if (!session || settled) return;
+      const { data } = await client.from("join_requests").select("status").eq("room_id", roomId).eq("user_id", session.user.id).maybeSingle();
+      if (data?.status === "approved") finish("approved");
+      if (data?.status === "denied") finish("denied");
+    };
+    const abort = () => finish(new DOMException("Cancelled", "AbortError"));
+    if (signal.aborted) { abort(); return; }
+    signal.addEventListener("abort", abort);
+    timer = window.setInterval(() => { void check(); }, 4000);
+    void check();
+  });
+}
+
+export async function respondToJoin(roomId: string, userId: string, approve: boolean): Promise<void> {
+  roomIdSchema.parse(roomId);
+  const { error } = await requireClient().rpc("respond_to_join", { p_room_id: roomId, p_user_id: userId, p_approve: approve });
+  if (error) throw new Error(approve ? "Could not admit this person. Please try again." : "Could not deny this request. Please try again.");
+}
+
+export async function setRoomApproval(roomId: string, requireApproval: boolean): Promise<void> {
+  roomIdSchema.parse(roomId);
+  const { error } = await requireClient().rpc("set_room_approval", { p_room_id: roomId, p_require: requireApproval });
+  if (missingFunction(error)) throw new Error("Host controls need the latest database update (supabase/host-controls.sql).");
+  if (error) throw new Error("Could not change who can join. Please try again.");
+}
+
+/** For hosts: the people currently waiting to be admitted, kept up to date live. */
+export function subscribeJoinRequests(roomId: string, callback: (requests: JoinRequest[]) => void): () => void {
+  roomIdSchema.parse(roomId);
+  const client = requireClient();
+  let stopped = false;
+  const load = async () => {
+    const { data, error } = await client.from("join_requests").select("user_id,display_name,created_at").eq("room_id", roomId).eq("status", "pending").order("created_at");
+    if (!stopped && !error) callback((data as { user_id: string; display_name: string; created_at: string }[]).map((row) => ({ userId: row.user_id, name: row.display_name, createdAt: row.created_at })));
+  };
+  const channel = client.channel(`join-requests:${roomId}:${crypto.randomUUID()}`).on("postgres_changes", {
+    event: "*", schema: "public", table: "join_requests", filter: `room_id=eq.${roomId}`,
+  }, () => { void load(); }).subscribe((status) => { if (status === "SUBSCRIBED") void load(); });
+  const timer = window.setInterval(() => { void load(); }, 8000);
+  void load();
+  return () => { stopped = true; window.clearInterval(timer); void client.removeChannel(channel).catch(() => {}); };
+}
+
+/** For hosts: mute someone's microphone or remove them from the call. */
+export async function moderateParticipant(roomId: string, identity: string, action: "mute" | "remove"): Promise<void> {
+  roomIdSchema.parse(roomId);
+  const session = await currentSession();
+  const response = await fetch("/api/livekit/moderate", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ roomId, identity, action }), cache: "no-store",
+  });
+  const data = await response.json().catch(() => null) as { error?: string } | null;
+  if (!response.ok) throw new Error(data?.error ?? "That didn’t work. Please try again.");
 }
 
 export async function createRoom(input: { name: string; description: string; category: OrbitRoom["category"]; isPrivate: boolean }): Promise<OrbitRoom> {

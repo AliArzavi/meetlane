@@ -9,17 +9,18 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
 import {
   acceptInvite, createRoom, ensureSession, getLivekitToken, isBackendConfigured,
-  joinRoom, listRooms, loadMessages, sendMessage, subscribeMessages,
-  type ChatMessage, type OrbitRoom,
+  joinRoom, listRooms, loadMessages, moderateParticipant, requestToJoin, respondToJoin, sendMessage, setRoomApproval,
+  subscribeJoinRequests, subscribeMessages, waitForAdmission,
+  type ChatMessage, type JoinRequest, type OrbitRoom,
 } from "@/lib/backend";
 import { useVoiceRoom, type VoiceParticipant } from "@/hooks/use-voice-room";
 import { parseMeetingReference, readMeetingLink, roomIdSchema, type MeetingReference } from "@/lib/validation";
 import { playUiSound, setUiSoundsEnabled } from "@/lib/sounds";
 import { LeftMeeting, MeetingLobby, MeetingPrejoin } from "./meeting-entry";
-import { CallStage, ControlBar, InfoPanel, MeetingReadyCard, PeoplePanel, SidePanel, type CallPanel } from "./meeting-call";
+import { AdmitCard, CallStage, ControlBar, InfoPanel, MeetingReadyCard, PeoplePanel, SidePanel, type CallPanel, type HostTools } from "./meeting-call";
 import { Avatar, OrbitLogo, Tip, clockLabel } from "./meeting-ui";
 import { CreateRoomDialog, HelpDialog, InviteDialog, SettingsDialog, type SettingsTab } from "./orbit-dialogs";
-import { DEFAULT_SETTINGS, readSettings, type MeetingSettings } from "@/lib/settings";
+import { DEFAULT_SETTINGS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, readSettings, type MeetingSettings, type ShortcutAction } from "@/lib/settings";
 import { Dialog } from "./ui/dialog";
 
 type Toast = { id: number; text: string; type: "success" | "error" | "info" };
@@ -77,6 +78,8 @@ export function OrbitApp() {
   const [displayName, setDisplayName] = useState("Guest");
   const [settings, setSettings] = useState<MeetingSettings>(DEFAULT_SETTINGS);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("audio");
+  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
+  const [trayOpen, setTrayOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -108,6 +111,7 @@ export function OrbitApp() {
   const voice = useVoiceRoom({ preview, roomId: activeRoom.id, displayName, settings, getToken: tokenProvider });
   const connected = voice.connectionState === "connected" || voice.connectionState === "reconnecting";
   const voiceAvailable = preview || voiceConfigured;
+  const isHost = !preview && Boolean(activeRoom.ownerId) && activeRoom.ownerId === userId;
 
   useEffect(() => {
     const profile = readStorage<StoredProfile | null>("orbit.profile", {}) || {};
@@ -221,8 +225,8 @@ export function OrbitApp() {
     playUiSound("leave");
     setLeft(true);
     setPanel(null);
-    notify("You were disconnected from the call.", "error");
-  }, [connected, notify]);
+    notify(voice.removedByHost ? "The host removed you from the call." : "You were disconnected from the call.", "error");
+  }, [connected, notify, voice.removedByHost]);
 
   // Join / leave / hand-raise notices with sounds, like a real meeting room.
   const previousPeople = useRef<Map<string, VoiceParticipant> | null>(null);
@@ -309,21 +313,70 @@ export function OrbitApp() {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      const key = event.key.toLowerCase();
-      if ((event.metaKey || event.ctrlKey) && key === "k") { event.preventDefault(); setDialog("search"); return; }
-      if ((event.metaKey || event.ctrlKey) && key === "d" && connected) { event.preventDefault(); toggleMic(); return; }
-      if ((event.metaKey || event.ctrlKey) && key === "e" && connected) { event.preventDefault(); toggleCamera(); return; }
-      if (target.closest("input,textarea,select,[contenteditable=true]") || dialog || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-      if (key === "m" && connected) { event.preventDefault(); toggleMic(); }
-      if (key === "e" && connected) { event.preventDefault(); toggleCamera(); }
-      if (key === "d" && connected) { event.preventDefault(); toggleSound(); }
-      if (key === "h" && connected) { event.preventDefault(); toggleHand(); }
-      if (key === "c" && activeRoom.id && !left) { event.preventDefault(); togglePanel("chat"); }
-      if (event.shiftKey && key === "s" && connected) { event.preventDefault(); togglePresent(); }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setDialog("search"); return; }
+      if (!settings.shortcutsEnabled || dialog || event.repeat) return;
+      const combo = comboFromEvent(event);
+      const action = combo && SHORTCUT_ACTIONS.find(({ action: name }) => settings.shortcuts[name] === combo)?.action;
+      if (!action) return;
+      // Plain keys never fire while typing; combinations with Ctrl/Alt/⌘ still do.
+      if (target.closest("input,textarea,select,[contenteditable=true]") && !(event.ctrlKey || event.metaKey || event.altKey)) return;
+      const inMeeting = Boolean(activeRoom.id) && !left;
+      const run: Record<ShortcutAction, (() => void) | false> = {
+        mic: connected && toggleMic,
+        camera: connected && toggleCamera,
+        sound: connected && toggleSound,
+        hand: connected && toggleHand,
+        present: connected && togglePresent,
+        reactions: connected && (() => setTrayOpen((open) => !open)),
+        chat: inMeeting && (() => togglePanel("chat")),
+        people: connected && (() => togglePanel("people")),
+      };
+      const handler = run[action];
+      if (!handler) return;
+      event.preventDefault();
+      handler();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [activeRoom.id, connected, dialog, left, toggleMic, toggleCamera, toggleSound, toggleHand, togglePanel, togglePresent]);
+  }, [activeRoom.id, connected, dialog, left, settings.shortcuts, settings.shortcutsEnabled, toggleMic, toggleCamera, toggleSound, toggleHand, togglePanel, togglePresent]);
+
+  // Hosts: watch who is asking to join, with a knock when someone new arrives.
+  const knownRequests = useRef(new Set<string>());
+  useEffect(() => {
+    if (!connected || !isHost) { setJoinRequests([]); knownRequests.current.clear(); return; }
+    return subscribeJoinRequests(activeRoom.id, (requests) => {
+      const fresh = requests.filter((request) => !knownRequests.current.has(request.userId));
+      knownRequests.current = new Set(requests.map((request) => request.userId));
+      if (fresh.length) playUiSound("knock");
+      setJoinRequests(requests);
+    });
+  }, [activeRoom.id, connected, isHost]);
+
+  const admit = useCallback((userIds: string[], approve: boolean) => {
+    setJoinRequests((current) => current.filter((request) => !userIds.includes(request.userId)));
+    void Promise.all(userIds.map((id) => respondToJoin(activeRoom.id, id, approve))).catch((error: unknown) => notify(errorText(error), "error"));
+  }, [activeRoom.id, notify]);
+
+  const hostTools: HostTools = {
+    isHost,
+    hostId: activeRoom.ownerId,
+    waiting: joinRequests,
+    onAdmit: (id) => admit([id], true),
+    onDeny: (id) => admit([id], false),
+    onAdmitAll: () => admit(joinRequests.map((request) => request.userId), true),
+    onMute: (person) => void moderateParticipant(activeRoom.id, person.id, "mute").then(() => notify(`${person.name} was muted.`)).catch((error: unknown) => notify(errorText(error), "error")),
+    onRemove: (person) => { if (window.confirm(`Remove ${person.name} from the call? They’ll have to ask again to come back.`)) void moderateParticipant(activeRoom.id, person.id, "remove").then(() => notify(`${person.name} was removed from the call.`)).catch((error: unknown) => notify(errorText(error), "error")); },
+  };
+
+  async function toggleApproval(value: boolean) {
+    try {
+      await setRoomApproval(activeRoom.id, value);
+      const updated = { ...activeRoom, requireApproval: value };
+      setActiveRoom(updated);
+      setRooms((current) => current.map((room) => room.id === updated.id ? updated : room));
+      notify(value ? "People now have to ask to join." : "Anyone in this meeting can now join directly.");
+    } catch (error) { notify(errorText(error), "error"); }
+  }
 
   useEffect(() => {
     if (!preview) return;
@@ -427,7 +480,7 @@ export function OrbitApp() {
     notify(exists ? "Message removed from saved." : "Message saved.");
   }
 
-  async function handleJoin(options: { microphoneEnabled: boolean; cameraEnabled: boolean; displayName: string }) {
+  async function handleJoin({ signal, onWaiting, ...options }: { microphoneEnabled: boolean; cameraEnabled: boolean; displayName: string; signal: AbortSignal; onWaiting: () => void }) {
     const generation = selectionGeneration.current;
     if (!preview) {
       if (!voiceConfigured) {
@@ -437,6 +490,12 @@ export function OrbitApp() {
       }
       await ensureSession(options.displayName);
       await joinRoom(activeRoom);
+      if (generation !== selectionGeneration.current) return;
+      // Ask the host first when this meeting needs approval.
+      if (await requestToJoin(activeRoom.id, options.displayName) === "pending") {
+        onWaiting();
+        if (await waitForAdmission(activeRoom.id, signal) === "denied") throw new Error("The host didn’t let you in. You can ask again.");
+      }
     }
     if (generation !== selectionGeneration.current) return;
     setDisplayName(options.displayName);
@@ -454,6 +513,7 @@ export function OrbitApp() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     await voice.disconnect();
     playUiSound("leave");
+    setTrayOpen(false);
     setPanel(null);
     setPinnedId(null);
     setLeft(true);
@@ -509,22 +569,26 @@ export function OrbitApp() {
     <main className="meet-main" id="meeting-stage">
       <div className="view-frame" key={view}>
         {view === "home" && <MeetingLobby rooms={rooms} preview={preview} ready={ready} startupError={startupError} incomingLinkError={incomingLinkError} onCreate={() => setDialog("create")} onInstant={handleInstant} onRetry={() => setStartupAttempt((count) => count + 1)} onSelect={(room) => void selectRoom(room)} onOpenLink={handleOpenLink} />}
-        {view === "prejoin" && <MeetingPrejoin key={activeRoom.id} room={activeRoom} displayName={displayName} preview={preview} voiceAvailable={voiceAvailable} settings={settings} onSettingsChange={updateSettings} onJoin={handleJoin} onInvite={() => setDialog("invite")} onOpenSettings={() => openSettings()} />}
+        {view === "prejoin" && <MeetingPrejoin key={activeRoom.id} room={activeRoom} displayName={displayName} preview={preview} voiceAvailable={voiceAvailable} settings={settings} onSettingsChange={updateSettings} askToJoin={!preview && Boolean(activeRoom.requireApproval) && !isHost} onJoin={handleJoin} onInvite={() => setDialog("invite")} onOpenSettings={() => openSettings()} />}
         {view === "left" && <LeftMeeting onRejoin={() => setLeft(false)} onHome={goHome} />}
         {view === "call" && <CallStage participants={voice.participants} levels={voice.levels} screenTracks={voice.screenTracks} preview={preview} pinnedId={pinnedId} mirrorSelf={settings.mirrorVideo} reactions={voice.reactions} reconnecting={voice.connectionState === "reconnecting"} audioBlocked={voice.audioBlocked} onPin={setPinnedId} onStopPresenting={togglePresent} onEnableAudio={voice.toggleDeafen}
-          overlay={alone && !readyCardClosed && !panel && inviteUrl ? <MeetingReadyCard inviteUrl={inviteUrl} onInvite={() => setDialog("invite")} onClose={() => setReadyCardClosed(true)} /> : null} />}
+          overlay={<>
+            {alone && !readyCardClosed && !panel && inviteUrl && !joinRequests.length ? <MeetingReadyCard inviteUrl={inviteUrl} onInvite={() => setDialog("invite")} onClose={() => setReadyCardClosed(true)} /> : null}
+            {isHost && panel !== "people" && <AdmitCard requests={joinRequests} onAdmit={hostTools.onAdmit} onDeny={hostTools.onDeny} onViewAll={() => setPanel("people")} />}
+          </>} />}
       </div>
       {panel && activeRoom.id && (view === "call" || view === "prejoin") && (panel === "chat" ? chatPanel
-        : panel === "people" ? <SidePanel title={PANEL_TITLES.people} onClose={() => setPanel(null)}><PeoplePanel participants={voice.participants} levels={voice.levels} onInvite={() => setDialog("invite")} /></SidePanel>
-        : <SidePanel title={PANEL_TITLES.info} onClose={() => setPanel(null)}><InfoPanel room={activeRoom} inviteUrl={inviteUrl} preview={preview} /></SidePanel>)}
+        : panel === "people" ? <SidePanel title={PANEL_TITLES.people} onClose={() => setPanel(null)}><PeoplePanel participants={voice.participants} levels={voice.levels} onInvite={() => setDialog("invite")} host={hostTools} /></SidePanel>
+        : <SidePanel title={PANEL_TITLES.info} onClose={() => setPanel(null)}><InfoPanel room={activeRoom} inviteUrl={inviteUrl} preview={preview} isHost={isHost} onToggleApproval={(value) => void toggleApproval(value)} /></SidePanel>)}
     </main>
-    {connected && <ControlBar clock={meetingClock} meetingName={activeRoom.name} microphoneEnabled={voice.microphoneEnabled} cameraEnabled={voice.cameraEnabled} deafened={voice.deafened} audioBlocked={voice.audioBlocked} screenSharing={voice.screenSharing} handRaised={voice.handRaised} panel={panel} unread={unread} participantCount={voice.participants.length} savedCount={saved.length}
+    {connected && <ControlBar clock={meetingClock} meetingName={activeRoom.name} microphoneEnabled={voice.microphoneEnabled} cameraEnabled={voice.cameraEnabled} deafened={voice.deafened} audioBlocked={voice.audioBlocked} screenSharing={voice.screenSharing} handRaised={voice.handRaised} panel={panel} unread={unread} participantCount={voice.participants.length} savedCount={saved.length} waitingCount={isHost ? joinRequests.length : 0}
+      trayOpen={trayOpen} onTray={() => setTrayOpen((open) => !open)} hints={settings.shortcutsEnabled ? Object.fromEntries(SHORTCUT_ACTIONS.map(({ action }) => [action, formatCombo(settings.shortcuts[action]).join("+")])) : {}}
       onMic={toggleMic} onCamera={toggleCamera} onVideoSettings={() => openSettings("video")} onAudioSettings={() => openSettings("audio")} onSound={toggleSound} onPresent={togglePresent} onHand={toggleHand} onReaction={voice.sendReaction} onLeave={() => void leave()} onPanel={togglePanel} onSettings={() => openSettings()} onHelp={() => setDialog("help")} onSaved={() => setDialog("saved")} />}
     <CreateRoomDialog open={dialog === "create"} onOpenChange={(open) => !open && setDialog(null)} onCreate={handleCreate} />
     <InviteDialog open={dialog === "invite" && Boolean(activeRoom.id)} onOpenChange={(open) => !open && setDialog(null)} inviteUrl={inviteUrl} roomName={activeRoom.name} preview={preview} />
     <SettingsDialog open={dialog === "settings"} onOpenChange={(open) => !open && setDialog(null)} initialTab={settingsTab} inCall={connected} displayName={displayName} onDisplayNameChange={setDisplayName}
       settings={settings} onSettingsChange={updateSettings} noiseStatus={voice.noiseStatus} />
-    <HelpDialog open={dialog === "help"} onOpenChange={(open) => !open && setDialog(null)} />
+    <HelpDialog open={dialog === "help"} onOpenChange={(open) => !open && setDialog(null)} shortcuts={settings.shortcuts} enabled={settings.shortcutsEnabled} onCustomize={() => openSettings("shortcuts")} />
     <Dialog open={dialog === "search"} onOpenChange={(open) => !open && setDialog(null)} title="Search" description="Find a meeting or a message."><div className="global-search"><Search size={19} /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search meetings and messages" aria-label="Search rooms and messages" /></div><div className="search-results"><span className="results-label">MEETINGS</span>{filteredRooms.map((room) => <button key={room.id} className="search-result" onClick={() => { void selectRoom(room); setDialog(null); }}><Volume2 size={18} /><div><strong>{room.name}</strong><span>{room.description}</span></div><ArrowUpRight size={15} /></button>)}{filteredMessages.length > 0 && <span className="results-label">MESSAGES</span>}{filteredMessages.map((message) => <button key={message.id} className="search-result" onClick={() => { setPanel("chat"); setDialog(null); }}><MessageSquareText size={17} /><div><strong>{message.author}</strong><span>{message.body}</span></div></button>)}{!filteredRooms.length && !filteredMessages.length && <p className="empty-dialog">No results. Try another word.</p>}</div></Dialog>
     <Dialog open={dialog === "saved"} onOpenChange={(open) => !open && setDialog(null)} title="Saved messages" description="Messages you’ve kept for later."><div className="saved-messages">{saved.length ? saved.map((message) => <article key={message.id}><Bookmark size={17} /><div><strong>{message.author}</strong><p dir="auto">{message.body}</p><ChatTime date={message.createdAt} /></div><button className="icon-button" aria-label="Remove saved message" onClick={() => toggleSaved(message)}><X size={15} /></button></article>) : <div className="dialog-empty-art"><Bookmark size={25} /><p>Save a message from the chat to find it here.</p></div>}</div></Dialog>
     <Dialog open={dialog === "explore"} onOpenChange={(open) => !open && setDialog(null)} title="Your meetings" description="Choose a meeting or start a new one."><div className="explore-rooms">{rooms.map((room) => <button key={room.id} onClick={() => { void selectRoom(room); setDialog(null); }}><span className="explore-room-icon">{room.isPrivate ? <LockKeyhole size={20} /> : <Volume2 size={20} />}</span><div><strong>{room.name}</strong><p>{room.description}</p></div>{activeRoom.id === room.id ? <Check size={18} /> : <ArrowUpRight size={18} />}</button>)}<button className="explore-create" onClick={() => setDialog("create")}><Plus size={20} /><strong>New meeting</strong></button></div></Dialog>

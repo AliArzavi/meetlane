@@ -33,6 +33,14 @@ export async function POST(request: Request) {
     const { data: membership, error: membershipError } = await supabase.from("room_members").select("room_id").eq("room_id", body.data.roomId).eq("user_id", user.id).maybeSingle();
     if (membershipError || !membership) return NextResponse.json({ error: "You do not have access to this room." }, { status: 403, headers: noStore });
 
+    // Rooms that require approval: only the host and people the host admitted in the last 12 hours get a token.
+    const { data: room, error: roomError } = await supabase.from("rooms").select("owner_id,require_approval").eq("id", body.data.roomId).maybeSingle();
+    if (!roomError && room?.require_approval && room.owner_id !== user.id) {
+      const { data: request } = await supabase.from("join_requests").select("status,updated_at").eq("room_id", body.data.roomId).eq("user_id", user.id).maybeSingle();
+      const admitted = request?.status === "approved" && Date.now() - new Date(request.updated_at).getTime() < 12 * 60 * 60 * 1000;
+      if (!admitted) return NextResponse.json({ error: "The host hasn’t let you in yet. Ask to join and wait to be admitted." }, { status: 403, headers: noStore });
+    }
+
     const token = new AccessToken(process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!, {
       identity: user.id,
       name: String(user.user_metadata.display_name || "Guest").slice(0, 32),

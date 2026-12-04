@@ -128,3 +128,17 @@
   .od-settings-nav button.od-nav-active span { display: inline; }
   .od-settings-content { padding: 12px 20px 20px; }
 }
+
+/* Shortcut editor */
+.od-shortcut-list { display: flex; flex-direction: column; margin-top: 6px; transition: opacity .2s; }
+.od-shortcut-list.od-disabled { opacity: .45; }
+.od-shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.od-key-button { display: inline-flex; align-items: center; gap: 4px; min-width: 96px; min-height: 36px; justify-content: center; padding: 4px 10px; border: 1px dashed transparent; border-radius: 10px; }
+.od-key-button:hover:not(:disabled) { border-color: var(--outline); background: var(--soft); }
+.od-key-button kbd { min-width: 26px; padding: 3px 7px; border-radius: 6px; background: var(--soft); border-bottom: 2px solid var(--line); font: 500 12px/1.4 var(--font); }
+.od-key-button.od-recording { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); animation: od-pulse 1.2s ease-in-out infinite; }
+.od-key-button em { font-style: normal; font-size: 13px; font-weight: 500; }
+@keyframes od-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); } }
+.od-reset { margin-top: 14px; }
+.od-blocked { border-color: #f5c6c2; background: #fce8e6; }
+.od-blocked strong { color: #b3261e; }
