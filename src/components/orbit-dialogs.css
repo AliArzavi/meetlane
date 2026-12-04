@@ -82,3 +82,49 @@
 .od-shortcut > span:first-child svg { color: var(--muted); }
 .od-key-group { gap: 4px; }
 .od-shortcut kbd { min-width: 26px; text-align: center; padding: 3px 7px; border-radius: 6px; background: var(--soft); border-bottom: 2px solid var(--line); font: 500 12px/1.4 var(--font); }
+
+/* Settings: side navigation like Meet */
+.od-dialog.od-settings-dialog { width: min(760px, calc(100vw - 28px)); height: min(640px, calc(100dvh - 28px)); display: flex; flex-direction: column; padding: 24px 24px 0; }
+.od-settings-layout { display: flex; flex: 1; min-height: 0; gap: 20px; margin: 0 -24px; border-top: 1px solid var(--line); }
+.od-settings-nav { display: flex; flex-direction: column; gap: 2px; width: 210px; flex: 0 0 auto; padding: 12px 0; }
+.od-settings-nav button { display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 24px; border-radius: 0 22px 22px 0; color: var(--ink); font-size: 14px; font-weight: 500; text-align: left; }
+.od-settings-nav button svg { color: var(--muted); }
+.od-settings-nav button:hover { background: var(--soft); }
+.od-settings-nav button.od-nav-active { background: var(--accent-soft); color: #041e49; }
+.od-settings-nav button.od-nav-active svg { color: var(--accent); }
+.od-settings-content { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 24px 24px 0; animation: od-fade .25s ease both; }
+.od-section-title { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; font-size: 15px; font-weight: 500; }
+.od-section-title svg { color: var(--accent); }
+.od-section-title.od-first { margin-top: 4px; }
+.od-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.od-choice button { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px 12px 40px; border: 1px solid var(--line); border-radius: 14px; text-align: left; }
+.od-choice button:hover { border-color: var(--outline); background: var(--soft); }
+.od-choice button.od-choice-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.od-choice strong { font-size: 14px; font-weight: 500; }
+.od-choice small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.od-choice-dot { position: absolute; left: 14px; top: 14px; width: 18px; height: 18px; border: 2px solid var(--outline); border-radius: 50%; transition: border-color .2s; }
+.od-choice-dot::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--accent); transform: scale(0); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.od-choice-on .od-choice-dot { border-color: var(--accent); }
+.od-choice-on .od-choice-dot::after { transform: scale(1); }
+.od-status { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.od-status-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--outline); }
+.od-status-dot.od-status-live { background: #34a853; box-shadow: 0 0 0 0 #34a85366; animation: od-live 1.8s ease-out infinite; }
+@keyframes od-live { to { box-shadow: 0 0 0 8px #34a85300; } }
+.od-camera-preview { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; background: #202124; color: #9aa0a6; }
+.od-camera-preview video { width: 100%; height: 100%; object-fit: cover; }
+.od-camera-preview.od-mirrored video { transform: scaleX(-1); }
+.od-camera-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; }
+.od-camera-button { margin-top: 10px; }
+.od-link-button { margin-top: 8px; padding: 0; color: var(--accent); font-size: 13px; font-weight: 500; }
+.od-link-button:hover { text-decoration: underline; }
+.od-inline-form { display: flex; gap: 8px; }
+.od-inline-form .od-input { flex: 1; }
+.od-inline-form .od-primary { min-height: 46px; }
+@media (max-width: 640px) {
+  .od-settings-layout { flex-direction: column; gap: 0; }
+  .od-settings-nav { flex-direction: row; width: auto; padding: 8px 12px; overflow-x: auto; }
+  .od-settings-nav button { padding: 0 14px; border-radius: 22px; white-space: nowrap; }
+  .od-settings-nav button span { display: none; }
+  .od-settings-nav button.od-nav-active span { display: inline; }
+  .od-settings-content { padding: 12px 20px 20px; }
+}

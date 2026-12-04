@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, AudioLines, Bell, Check, ChevronDown, Copy, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, ShieldCheck, Sparkles, Users, Volume2 } from "lucide-react";
+import { ArrowRight, AudioLines, Bell, Check, ChevronDown, Copy, FlipHorizontal2, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Sparkles, Video, VideoOff, Volume2 } from "lucide-react";
+import type { MeetingSettings, NoiseMode, NoiseStatus, ScreenQuality, VideoQuality } from "@/lib/settings";
 import { Dialog } from "./ui/dialog";
 import "./orbit-dialogs.css";
 
@@ -80,29 +81,68 @@ export function InviteDialog({ open, onOpenChange, inviteUrl, roomName, preview 
   </Dialog>;
 }
 
-export function SettingsDialog({ open, onOpenChange, displayName, onDisplayNameChange, inputDeviceId, onInputDeviceChange, outputDeviceId, onOutputDeviceChange, noiseCancellation, onNoiseCancellationChange, soundEffects, onSoundEffectsChange }: ControlledDialog & {
-  noiseCancellation: boolean;
-  onNoiseCancellationChange: (enabled: boolean) => void;
-  soundEffects: boolean;
-  onSoundEffectsChange: (enabled: boolean) => void;
+export type SettingsTab = "audio" | "video" | "screen" | "general";
+
+const NOISE_OPTIONS: { value: NoiseMode; title: string; text: string }[] = [
+  { value: "off", title: "Off", text: "Send your microphone as it is." },
+  { value: "standard", title: "Standard", text: "Reduces steady noise like fans and hum." },
+  { value: "strong", title: "Strong (AI)", text: "Removes keyboard typing, clicks, dogs and background chatter." },
+];
+const NOISE_STATUS: Record<NoiseStatus, string> = {
+  krisp: "Krisp AI noise filter is active on your microphone.",
+  "keyboard-gate": "Keyboard and click filter is active (Krisp isn’t supported in this browser).",
+  browser: "Browser noise suppression is active.",
+  off: "No noise filtering.",
+};
+const VIDEO_OPTIONS: { value: VideoQuality; title: string; text: string }[] = [
+  { value: "360", title: "360p", text: "Data saver" },
+  { value: "720", title: "720p", text: "HD" },
+  { value: "1080", title: "1080p", text: "Full HD" },
+];
+const SCREEN_OPTIONS: { value: ScreenQuality; title: string; text: string }[] = [
+  { value: "text", title: "Text & images", text: "Sharp 1080p at 15 fps. Best for documents, code and slides." },
+  { value: "motion", title: "Video & motion", text: "Smooth 30 fps. Best for videos, games and animations." },
+];
+
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; title: string; text: string }[]; onChange: (value: T) => void }) {
+  return <div className="od-choice" role="radiogroup" aria-label={label}>{options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={value === option.value} className={value === option.value ? "od-choice-on" : ""} onClick={() => onChange(option.value)}>
+    <span className="od-choice-dot" aria-hidden="true" /><strong>{option.title}</strong><small>{option.text}</small>
+  </button>)}</div>;
+}
+
+function Toggle({ icon, title, text, checked, onChange }: { icon: ReactNode; title: string; text: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return <button type="button" role="switch" aria-checked={checked} className="od-toggle-row" onClick={() => onChange(!checked)}><span className="od-toggle-icon">{icon}</span><span className="od-toggle-copy"><strong>{title}</strong><small>{text}</small></span><span className={`od-switch ${checked ? "od-on" : ""}`} /></button>;
+}
+
+function DeviceSelect({ id, icon, label, value, devices, fallback, disabled, onChange }: { id: string; icon: ReactNode; label: string; value: string; devices: MediaDeviceInfo[]; fallback: string; disabled?: boolean; onChange: (id: string) => void }) {
+  return <>
+    <label className="od-label" htmlFor={id}>{icon}{label}</label>
+    <div className="od-select-wrap"><select id={id} className="od-select" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}><option value="default">{fallback}</option>{devices.filter((device) => device.deviceId && device.deviceId !== "default").map((device, index) => <option value={device.deviceId} key={device.deviceId}>{device.label || `${label} ${index + 1}`}</option>)}</select><ChevronDown size={16} /></div>
+  </>;
+}
+
+export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCall, displayName, onDisplayNameChange, settings, onSettingsChange, noiseStatus }: ControlledDialog & {
+  initialTab?: SettingsTab;
+  inCall: boolean;
   displayName: string;
   onDisplayNameChange: (name: string) => void;
-  inputDeviceId: string;
-  onInputDeviceChange: (id: string) => void;
-  outputDeviceId: string;
-  onOutputDeviceChange: (id: string) => void;
+  settings: MeetingSettings;
+  onSettingsChange: (patch: Partial<MeetingSettings>) => void;
+  noiseStatus: NoiseStatus;
 }) {
   const [name, setName] = useState(displayName);
-  const [tab, setTab] = useState<"audio" | "profile">("audio");
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
-  const [granted, setGranted] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [cameraTest, setCameraTest] = useState<MediaStream | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [level, setLevel] = useState(0);
   const [saved, setSaved] = useState(false);
   const [outputSupported, setOutputSupported] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
+  const cameraRef = useRef<MediaStream | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const frameRef = useRef<number>(0);
   const activeRef = useRef(false);
@@ -113,50 +153,61 @@ export function SettingsDialog({ open, onOpenChange, displayName, onDisplayNameC
     cancelAnimationFrame(frameRef.current);
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    cameraRef.current?.getTracks().forEach((track) => track.stop());
+    cameraRef.current = null;
+    setCameraTest(null);
     const context = audioContextRef.current;
     audioContextRef.current = null;
     if (context && context.state !== "closed") void context.close().catch(() => {});
     setTesting(false); setLevel(0);
   }, []);
 
+  const refreshDevices = useCallback(async () => {
+    try { const available = await navigator.mediaDevices.enumerateDevices(); if (activeRef.current) setDevices(available); } catch { /* device lists stay empty */ }
+  }, []);
+
   useEffect(() => {
     activeRef.current = open;
     if (open) {
-      setName(displayName); setError(""); setSaved(false); setBusy(false);
+      setName(displayName); setError(""); setSaved(false); setBusy(false); setTab(initialTab);
       setOutputSupported("setSinkId" in HTMLMediaElement.prototype);
+      void refreshDevices();
     } else { stopTest(); }
     return () => { activeRef.current = false; stopTest(); };
-  }, [open, displayName, stopTest]);
+  }, [open, displayName, initialTab, refreshDevices, stopTest]);
 
-  async function requestDevices() {
+  useEffect(() => { if (videoRef.current) videoRef.current.srcObject = cameraTest; }, [cameraTest]);
+
+  const microphones = devices.filter((device) => device.kind === "audioinput");
+  const speakers = devices.filter((device) => device.kind === "audiooutput");
+  const cameras = devices.filter((device) => device.kind === "videoinput");
+  const audioGranted = microphones.some((device) => device.label);
+  const videoGranted = cameras.some((device) => device.label);
+
+  async function requestAccess(kind: "audio" | "video") {
     const operation = ++operationRef.current;
     setBusy(true); setError("");
     let permissionStream: MediaStream | undefined;
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access needs HTTPS or localhost and a supported browser.");
-      permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const available = await navigator.mediaDevices.enumerateDevices();
-      if (activeRef.current && operationRef.current === operation) { setDevices(available); setGranted(true); }
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Device access needs HTTPS or localhost and a supported browser.");
+      permissionStream = await navigator.mediaDevices.getUserMedia(kind === "audio" ? { audio: true } : { video: true });
+      await refreshDevices();
     } catch (cause) { if (activeRef.current && operationRef.current === operation) setError(errorText(cause)); }
     finally { permissionStream?.getTracks().forEach((track) => track.stop()); if (activeRef.current && operationRef.current === operation) setBusy(false); }
   }
 
-  async function toggleTest() {
+  async function toggleMicTest() {
     if (testing) { stopTest(); return; }
-    const operation = ++operationRef.current;
+    stopTest();
+    const operation = operationRef.current;
     setError(""); setBusy(true);
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone testing needs HTTPS or localhost and a supported browser.");
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: inputDeviceId && inputDeviceId !== "default" ? { exact: inputDeviceId } : undefined, echoCancellation: true, noiseSuppression: noiseCancellation, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: settings.inputDeviceId !== "default" ? { exact: settings.inputDeviceId } : undefined, echoCancellation: true, noiseSuppression: settings.noise !== "off", autoGainControl: true } });
       if (!activeRef.current || operationRef.current !== operation) { stream.getTracks().forEach((track) => track.stop()); return; }
       streamRef.current = stream;
       const context = new AudioContext(); audioContextRef.current = context;
       if (context.state === "suspended") await context.resume();
-      if (!activeRef.current || operationRef.current !== operation) {
-        stream.getTracks().forEach((track) => track.stop());
-        if (context.state !== "closed") await context.close().catch(() => {});
-        return;
-      }
       const analyser = context.createAnalyser(); analyser.fftSize = 256;
       context.createMediaStreamSource(stream).connect(analyser);
       const values = new Uint8Array(analyser.frequencyBinCount);
@@ -169,38 +220,76 @@ export function SettingsDialog({ open, onOpenChange, displayName, onDisplayNameC
         frameRef.current = requestAnimationFrame(measure);
       };
       setTesting(true); measure();
-      const available = await navigator.mediaDevices.enumerateDevices();
-      if (activeRef.current && operationRef.current === operation) { setDevices(available); setGranted(true); }
-    } catch (cause) {
-      if (operationRef.current === operation) { stopTest(); if (activeRef.current) { setError(errorText(cause)); setBusy(false); } }
-    }
+      void refreshDevices();
+    } catch (cause) { if (operationRef.current === operation && activeRef.current) setError(errorText(cause)); }
     finally { if (activeRef.current && operationRef.current === operation) setBusy(false); }
   }
 
-  const microphones = devices.filter((device) => device.kind === "audioinput");
-  const speakers = devices.filter((device) => device.kind === "audiooutput");
+  async function toggleCameraTest() {
+    if (cameraTest) { stopTest(); return; }
+    stopTest();
+    const operation = operationRef.current;
+    setError(""); setBusy(true);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera testing needs HTTPS or localhost and a supported browser.");
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: settings.cameraDeviceId !== "default" ? { exact: settings.cameraDeviceId } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      if (!activeRef.current || operationRef.current !== operation) { stream.getTracks().forEach((track) => track.stop()); return; }
+      cameraRef.current = stream;
+      setCameraTest(stream);
+      void refreshDevices();
+    } catch (cause) { if (operationRef.current === operation && activeRef.current) setError(errorText(cause)); }
+    finally { if (activeRef.current && operationRef.current === operation) setBusy(false); }
+  }
 
-  return <Dialog open={open} onOpenChange={onOpenChange} title="Settings" description="Manage your profile and audio devices." className="od-settings-dialog">
-    <div className="od-tabs" role="tablist" aria-label="Settings sections"><button id="od-audio-tab" type="button" role="tab" aria-selected={tab === "audio"} aria-controls="od-audio-panel" className={tab === "audio" ? "od-tab-active" : ""} onClick={() => setTab("audio")}><Headphones size={16} />Voice & audio</button><button id="od-profile-tab" type="button" role="tab" aria-selected={tab === "profile"} aria-controls="od-profile-panel" className={tab === "profile" ? "od-tab-active" : ""} onClick={() => { stopTest(); setTab("profile"); }}><Users size={16} />Your profile</button></div>
-    {tab === "audio" ? <div id="od-audio-panel" role="tabpanel" aria-labelledby="od-audio-tab" className="od-settings-panel">
-      {!granted ? <div className="od-permission-card"><span className="od-permission-icon"><Mic size={22} /></span><strong>Audio device access</strong><p>Allow access to see your microphones and speakers. Your mic will turn off right after the check.</p><button type="button" className="od-secondary" onClick={requestDevices} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <Mic size={15} />}Enable device access</button></div> : null}
-      <label className="od-label" htmlFor="od-input-device"><Mic size={14} />Microphone</label>
-      <div className="od-select-wrap"><select id="od-input-device" className="od-select" value={inputDeviceId} disabled={!granted || testing} onChange={(event) => onInputDeviceChange(event.target.value)}><option value="default">System default microphone</option>{microphones.filter((device) => device.deviceId !== "default").map((device, index) => <option value={device.deviceId} key={device.deviceId}>{device.label || `Microphone ${index + 1}`}</option>)}</select><ChevronDown size={16} /></div>
-      <label className="od-label" htmlFor="od-output-device"><Volume2 size={14} />Speaker</label>
-      <div className="od-select-wrap"><select id="od-output-device" className="od-select" value={outputDeviceId} disabled={!granted || !outputSupported} onChange={(event) => onOutputDeviceChange(event.target.value)}><option value="default">System default speaker</option>{speakers.filter((device) => device.deviceId !== "default").map((device, index) => <option value={device.deviceId} key={device.deviceId}>{device.label || `Speaker ${index + 1}`}</option>)}</select><ChevronDown size={16} /></div>
-      {!outputSupported ? <p className="od-inline-hint">This browser uses your system's default speaker.</p> : null}
-      <div className="od-mic-test"><div><strong>Microphone test</strong><p>{testing ? "Speak to check your input level." : "Check your level before joining."}</p></div><button type="button" className={`od-secondary ${testing ? "od-testing" : ""}`} onClick={toggleTest} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <AudioLines size={15} />}{testing ? "Stop test" : "Test mic"}</button></div>
-      <div className="od-meter" role="meter" aria-label="Microphone input level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>{Array.from({ length: 32 }, (_, index) => <i className={testing && index / 32 < level ? "od-meter-lit" : ""} key={index} />)}</div>
-      <button type="button" role="switch" aria-checked={noiseCancellation} className="od-toggle-row" onClick={() => onNoiseCancellationChange(!noiseCancellation)}><span className="od-toggle-icon"><Sparkles size={18} /></span><span className="od-toggle-copy"><strong>Noise cancellation</strong><small>Filters out background noise like typing and fans.</small></span><span className={`od-switch ${noiseCancellation ? "od-on" : ""}`} /></button>
-      <button type="button" role="switch" aria-checked={soundEffects} className="od-toggle-row" onClick={() => onSoundEffectsChange(!soundEffects)}><span className="od-toggle-icon"><Bell size={18} /></span><span className="od-toggle-copy"><strong>Sound effects</strong><small>Play sounds for joining, leaving, mute, hands and messages.</small></span><span className={`od-switch ${soundEffects ? "od-on" : ""}`} /></button>
-      <p className="od-privacy-note"><ShieldCheck size={14} />Mic tests stay on this device. Nothing is recorded.</p>
-    </div> : <form id="od-profile-panel" role="tabpanel" aria-labelledby="od-profile-tab" className="od-settings-panel od-form" onSubmit={(event) => { event.preventDefault(); if (name.trim().length < 2) { setError("Your name needs at least 2 characters."); return; } onDisplayNameChange(name.trim()); setSaved(true); setError(""); }}>
-      <div className="od-profile-preview"><span className="od-profile-avatar">{(name.trim() || "You").slice(0, 2).toUpperCase()}</span><div><strong>{name.trim() || "Your name"}</strong><span><i className="od-live-dot" />Around for a good conversation</span></div></div>
-      <label className="od-label" htmlFor="od-profile-name">Display name</label><input id="od-profile-name" className="od-input od-standalone-input" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} maxLength={32} minLength={2} required autoComplete="nickname" />
-      <p className="od-inline-hint">This is how you appear in the room and in chat. Your name updates the next time you join.</p>
-      <button className="od-primary od-full" type="submit">{saved ? <Check size={17} /> : null}{saved ? "Changes saved" : "Save changes"}</button>
-    </form>}
-    {error ? <p className="od-error" role="alert">{error}</p> : null}
+  const tabs: { id: SettingsTab; label: string; icon: ReactNode }[] = [
+    { id: "audio", label: "Audio", icon: <Headphones size={18} /> },
+    { id: "video", label: "Video", icon: <Video size={18} /> },
+    { id: "screen", label: "Screen share", icon: <MonitorUp size={18} /> },
+    { id: "general", label: "General", icon: <SlidersHorizontal size={18} /> },
+  ];
+
+  return <Dialog open={open} onOpenChange={onOpenChange} title="Settings" className="od-settings-dialog">
+    <div className="od-settings-layout">
+      <nav className="od-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">{tabs.map((item) => <button key={item.id} id={`od-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls={`od-panel-${item.id}`} className={tab === item.id ? "od-nav-active" : ""} onClick={() => { stopTest(); setTab(item.id); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
+      <div className="od-settings-content" id={`od-panel-${tab}`} role="tabpanel" aria-labelledby={`od-tab-${tab}`} key={tab}>
+        {tab === "audio" && <>
+          {!audioGranted && <div className="od-permission-card"><strong>Allow microphone access</strong><p>Your browser only shows device names after you allow access. Your mic turns off right after.</p><button type="button" className="od-secondary" onClick={() => void requestAccess("audio")} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <Mic size={15} />}Allow access</button></div>}
+          <DeviceSelect id="od-input-device" icon={<Mic size={14} />} label="Microphone" value={settings.inputDeviceId} devices={microphones} fallback="System default microphone" disabled={!audioGranted || testing} onChange={(id) => onSettingsChange({ inputDeviceId: id })} />
+          <DeviceSelect id="od-output-device" icon={<Volume2 size={14} />} label="Speaker" value={settings.outputDeviceId} devices={speakers} fallback="System default speaker" disabled={!audioGranted || !outputSupported} onChange={(id) => onSettingsChange({ outputDeviceId: id })} />
+          {!outputSupported && <p className="od-inline-hint">This browser uses your system’s default speaker.</p>}
+          <div className="od-mic-test"><div><strong>Microphone test</strong><p>{testing ? "Speak to check your level." : "Check your level before you talk."}</p></div><button type="button" className="od-secondary" onClick={() => void toggleMicTest()} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <AudioLines size={15} />}{testing ? "Stop test" : "Test mic"}</button></div>
+          <div className="od-meter" role="meter" aria-label="Microphone input level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>{Array.from({ length: 32 }, (_, index) => <i className={testing && index / 32 < level ? "od-meter-lit" : ""} key={index} />)}</div>
+          <h3 className="od-section-title"><Sparkles size={16} />Noise cancellation</h3>
+          <Choice label="Noise cancellation" value={settings.noise} options={NOISE_OPTIONS} onChange={(noise) => onSettingsChange({ noise })} />
+          <p className="od-status"><span className={`od-status-dot ${inCall && noiseStatus !== "off" ? "od-status-live" : ""}`} />{inCall ? NOISE_STATUS[noiseStatus] : "Applies when you join a call."}</p>
+        </>}
+        {tab === "video" && <>
+          <div className={`od-camera-preview ${settings.mirrorVideo ? "od-mirrored" : ""}`}>{cameraTest ? <video ref={videoRef} autoPlay muted playsInline aria-label="Camera preview" /> : <div className="od-camera-empty"><VideoOff size={26} /><span>{inCall ? "Your camera preview shows in the call." : "Camera is off"}</span></div>}</div>
+          <button type="button" className="od-secondary od-camera-button" onClick={() => void toggleCameraTest()} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <Video size={15} />}{cameraTest ? "Stop preview" : "Preview camera"}</button>
+          <DeviceSelect id="od-camera-device" icon={<Video size={14} />} label="Camera" value={settings.cameraDeviceId} devices={cameras} fallback={videoGranted ? "System default camera" : "Allow camera access to choose"} disabled={!videoGranted || Boolean(cameraTest)} onChange={(id) => onSettingsChange({ cameraDeviceId: id })} />
+          {!videoGranted && <button type="button" className="od-link-button" onClick={() => void requestAccess("video")} disabled={busy}>Allow camera access</button>}
+          <h3 className="od-section-title">Send resolution</h3>
+          <Choice label="Video quality" value={settings.videoQuality} options={VIDEO_OPTIONS} onChange={(videoQuality) => onSettingsChange({ videoQuality })} />
+          <p className="od-inline-hint">Others receive a lower resolution automatically when their connection is slow.</p>
+          <Toggle icon={<FlipHorizontal2 size={18} />} title="Mirror my video" text="Only changes how you see yourself. Others always see you the right way round." checked={settings.mirrorVideo} onChange={(mirrorVideo) => onSettingsChange({ mirrorVideo })} />
+        </>}
+        {tab === "screen" && <>
+          <h3 className="od-section-title od-first">Optimize for</h3>
+          <Choice label="Screen share quality" value={settings.screenQuality} options={SCREEN_OPTIONS} onChange={(screenQuality) => onSettingsChange({ screenQuality })} />
+          <Toggle icon={<Volume2 size={18} />} title="Share audio" text="Include the sound from a tab or your computer when the browser allows it." checked={settings.screenAudio} onChange={(screenAudio) => onSettingsChange({ screenAudio })} />
+          <Notice>Changes apply the next time you present. Your own tab is hidden from the picker so you don’t share a mirror of the call.</Notice>
+        </>}
+        {tab === "general" && <form className="od-form" onSubmit={(event) => { event.preventDefault(); if (name.trim().length < 2) { setError("Your name needs at least 2 characters."); return; } onDisplayNameChange(name.trim()); setSaved(true); setError(""); }}>
+          <div className="od-profile-preview"><span className="od-profile-avatar">{(name.trim() || "You").slice(0, 2).toUpperCase()}</span><div><strong>{name.trim() || "Your name"}</strong><span>How you appear in meetings and chat</span></div></div>
+          <label className="od-label" htmlFor="od-profile-name">Display name</label>
+          <div className="od-inline-form"><input id="od-profile-name" className="od-input od-standalone-input" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} maxLength={32} minLength={2} required autoComplete="nickname" /><button className="od-primary" type="submit">{saved ? <Check size={17} /> : null}{saved ? "Saved" : "Save"}</button></div>
+          <p className="od-inline-hint">Your name updates the next time you join.</p>
+          <Toggle icon={<Bell size={18} />} title="Sound effects" text="Sounds for joining, leaving, mute, hands, reactions and messages." checked={settings.sounds} onChange={(sounds) => onSettingsChange({ sounds })} />
+          <p className="od-privacy-note"><ShieldCheck size={14} />Settings are saved in this browser. Nothing is recorded.</p>
+        </form>}
+        {error ? <p className="od-error" role="alert">{error}</p> : null}
+      </div>
+    </div>
   </Dialog>;
 }
 
@@ -208,6 +297,7 @@ export function HelpDialog({ open, onOpenChange }: ControlledDialog) {
   const shortcuts = [
     { icon: Mic, label: "Turn microphone on or off", keys: ["M"] },
     { icon: Mic, label: "Turn microphone on or off", keys: ["Ctrl", "D"] },
+    { icon: Video, label: "Turn camera on or off", keys: ["E"] },
     { icon: Headphones, label: "Turn sound on or off", keys: ["D"] },
     { icon: Hand, label: "Raise or lower your hand", keys: ["H"] },
     { icon: MessageSquareText, label: "Open or close chat", keys: ["C"] },

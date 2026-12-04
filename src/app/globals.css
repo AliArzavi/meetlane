@@ -533,3 +533,19 @@ button.brand-link:hover { background: var(--soft); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* ────────────────────────────── Camera ────────────────────────────── */
+.tile-video, .prejoin-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; animation: fade-in .4s var(--ease) both; }
+.tile-video.is-mirrored, .prejoin-video.is-mirrored { transform: scaleX(-1); }
+.tile.has-video { background: #000; }
+.tile.has-video .tile-name { padding: 3px 9px 3px 6px; margin-left: -6px; border-radius: 6px; background: linear-gradient(90deg, #0008, #0000); max-width: max-content; }
+.tile.has-video.is-speaking::after { box-shadow: inset 0 0 0 4px #8ab4f8, inset 0 0 40px #4285f455; }
+.spotlight-main > .tile.has-video .tile-video { object-fit: contain; }
+.prejoin-preview.has-video { background: #000; }
+.prejoin-preview .prejoin-name { z-index: 2; }
+.prejoin-controls, .prejoin-meter { z-index: 2; }
+.prejoin-settings { position: absolute; z-index: 2; top: 10px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; }
+.prejoin-settings:hover { background: #ffffff26; }
+.prejoin-preview.has-video .round-control.large:not(.is-off) { background: #00000055; backdrop-filter: blur(6px); }
+.prejoin-badge { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 12px; border-radius: 14px; background: #e6f4ea; color: #137333; font-size: 12px; font-weight: 500; animation: pop-in .4s .3s var(--ease-bounce) both; }
+.device-pill { max-width: 220px; }

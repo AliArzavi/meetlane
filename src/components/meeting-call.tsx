@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Check, ChevronUp, CircleHelp, Copy, Hand, Headphones, HeadphoneOff, Info, Keyboard, Link2, LockKeyhole,
   Maximize2, MessageSquareText, Mic, MicOff, Minimize2, Monitor, MonitorUp, MoreVertical, PhoneOff, Pin, PinOff,
-  Bookmark, Settings2, SignalLow, Smile, UserPlus, Users, Volume2, X,
+  Bookmark, Settings2, SignalLow, Smile, UserPlus, Users, Video, VideoOff, Volume2, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { OrbitRoom } from "@/lib/backend";
@@ -15,6 +15,9 @@ import { SharedScreen } from "./shared-screen";
 import { Avatar, Tip, avatarColor } from "./meeting-ui";
 
 export type CallPanel = "chat" | "people" | "info";
+
+/** Whether your own camera is shown mirrored, like a mirror (others always see you unmirrored). */
+const MirrorContext = createContext(true);
 
 /* ───────────────────────── Tiles ───────────────────────── */
 
@@ -29,12 +32,13 @@ function ParticipantTile({ person, levels, pinned, compact, floating, onPin }: {
   const level = useAudioLevel(levels, person.id);
   const speaking = !person.isMuted && (level > 0.05 || person.isSpeaking);
   const poor = person.connectionQuality === "poor" || person.connectionQuality === "lost";
-  return <article className={cn("tile", speaking && "is-speaking", person.handRaised && "has-hand", compact && "is-compact", floating && "is-floating")} style={{ "--level": speaking ? Math.max(level, 0.3) : 0, "--tile-accent": avatarColor(person.name) } as CSSProperties} aria-label={`${person.name}${person.isLocal ? " (you)" : ""}${person.isMuted ? ", muted" : ""}${person.handRaised ? ", hand raised" : ""}`}>
-    <div className="tile-avatar-wrap">
+  const mirror = useContext(MirrorContext) && person.isLocal;
+  return <article className={cn("tile", person.video && "has-video", speaking && "is-speaking", person.handRaised && "has-hand", compact && "is-compact", floating && "is-floating")} style={{ "--level": speaking ? Math.max(level, 0.3) : 0, "--tile-accent": avatarColor(person.name) } as CSSProperties} aria-label={`${person.name}${person.isLocal ? " (you)" : ""}${person.isMuted ? ", muted" : ""}${person.handRaised ? ", hand raised" : ""}`}>
+    {person.video ? <SharedScreen track={person.video.track} source={person.video.source} local={person.isLocal} label={`${person.isLocal ? "Your" : `${person.name}'s`} camera`} className={cn("tile-video", mirror && "is-mirrored")} /> : <div className="tile-avatar-wrap">
       <span className="tile-ring" aria-hidden="true" />
       <span className="tile-ring tile-ring-outer" aria-hidden="true" />
       <Avatar name={person.name} className="tile-avatar" />
-    </div>
+    </div>}
     <span className="tile-status">{person.isMuted ? <span className="tile-muted" title="Microphone off"><MicOff size={compact || floating ? 14 : 17} /></span> : <SpeakingBars level={level} active={speaking} />}</span>
     {person.handRaised && <span className="tile-hand" title="Hand raised"><Hand size={compact ? 14 : 17} /></span>}
     <div className="tile-name">{poor && <SignalLow size={15} className="tile-signal" aria-label="Weak connection" />}<span>{person.isLocal ? "You" : person.name}</span></div>
@@ -85,8 +89,8 @@ function gridShape(count: number) {
   return { cols, rows: Math.max(1, Math.ceil(count / cols)) };
 }
 
-export function CallStage({ participants, levels, screenTracks, preview, pinnedId, reactions, reconnecting, audioBlocked, onPin, onStopPresenting, onEnableAudio, overlay }: {
-  participants: VoiceParticipant[]; levels: AudioLevelStore; screenTracks: VoiceScreenTrack[]; preview: boolean; pinnedId: string | null;
+export function CallStage({ participants, levels, screenTracks, preview, pinnedId, mirrorSelf, reactions, reconnecting, audioBlocked, onPin, onStopPresenting, onEnableAudio, overlay }: {
+  participants: VoiceParticipant[]; levels: AudioLevelStore; screenTracks: VoiceScreenTrack[]; preview: boolean; pinnedId: string | null; mirrorSelf: boolean;
   reactions: VoiceReaction[]; reconnecting: boolean; audioBlocked: boolean;
   onPin: (id: string | null) => void; onStopPresenting: () => void; onEnableAudio: () => void; overlay?: ReactNode;
 }) {
@@ -101,7 +105,7 @@ export function CallStage({ participants, levels, screenTracks, preview, pinnedI
   const { cols, rows } = gridShape(gridPeople.length);
   const stripPeople = pinned ? ordered.filter((person) => person.id !== pinned.id) : ordered;
 
-  return <section className={cn("call-stage", spotlight && "is-spotlight")} aria-label="Meeting stage">
+  return <MirrorContext.Provider value={mirrorSelf}><section className={cn("call-stage", spotlight && "is-spotlight")} aria-label="Meeting stage">
     {spotlight ? <>
       <div className="spotlight-main">
         {screen ? <PresentationTile key={screen.id} screen={screen} preview={preview} onStop={onStopPresenting} /> : pinned && <ParticipantTile person={pinned} levels={levels} pinned onPin={onPin} />}
@@ -118,15 +122,15 @@ export function CallStage({ participants, levels, screenTracks, preview, pinnedI
       {reconnecting ? <><span className="banner-spinner" />Reconnecting…</> : <><Volume2 size={17} />Your browser paused call audio.<button onClick={onEnableAudio}>Turn on sound</button></>}
     </div>}
     {overlay}
-  </section>;
+  </section></MirrorContext.Provider>;
 }
 
 /* ───────────────────────── Control bar ───────────────────────── */
 
 export function ControlBar(props: {
-  clock: string; meetingName: string; microphoneEnabled: boolean; deafened: boolean; audioBlocked: boolean; screenSharing: boolean;
+  clock: string; meetingName: string; microphoneEnabled: boolean; cameraEnabled: boolean; deafened: boolean; audioBlocked: boolean; screenSharing: boolean;
   handRaised: boolean; panel: CallPanel | null; unread: number; participantCount: number; savedCount: number;
-  onMic: () => void; onAudioSettings: () => void; onSound: () => void; onPresent: () => void; onHand: () => void; onReaction: (emoji: string) => void;
+  onMic: () => void; onCamera: () => void; onVideoSettings: () => void; onAudioSettings: () => void; onSound: () => void; onPresent: () => void; onHand: () => void; onReaction: (emoji: string) => void;
   onLeave: () => void; onPanel: (panel: CallPanel) => void; onSettings: () => void; onHelp: () => void; onSaved: () => void;
 }) {
   const [trayOpen, setTrayOpen] = useState(false);
@@ -157,6 +161,10 @@ export function ControlBar(props: {
       <div className={cn("split-control", !props.microphoneEnabled && "is-off")}>
         <Tip label="Audio settings"><button className="split-caret" aria-label="Audio settings" onClick={props.onAudioSettings}><ChevronUp size={18} /></button></Tip>
         <Tip label={props.microphoneEnabled ? "Turn off microphone (M)" : "Turn on microphone (M)"}><button className="round-control" aria-pressed={!props.microphoneEnabled} aria-label={props.microphoneEnabled ? "Turn off microphone" : "Turn on microphone"} onClick={props.onMic}>{props.microphoneEnabled ? <Mic size={21} /> : <MicOff size={21} />}</button></Tip>
+      </div>
+      <div className={cn("split-control", !props.cameraEnabled && "is-off")}>
+        <Tip label="Video settings"><button className="split-caret" aria-label="Video settings" onClick={props.onVideoSettings}><ChevronUp size={18} /></button></Tip>
+        <Tip label={props.cameraEnabled ? "Turn off camera (E)" : "Turn on camera (E)"}><button className="round-control" aria-pressed={!props.cameraEnabled} aria-label={props.cameraEnabled ? "Turn off camera" : "Turn on camera"} onClick={props.onCamera}>{props.cameraEnabled ? <Video size={21} /> : <VideoOff size={21} />}</button></Tip>
       </div>
       <Tip label={soundOff ? "Turn on sound (D)" : "Turn off sound (D)"}><button className={cn("round-control", soundOff && "is-off")} aria-pressed={soundOff} aria-label={soundOff ? "Turn on sound" : "Turn off sound"} onClick={props.onSound}>{soundOff ? <HeadphoneOff size={21} /> : <Headphones size={21} />}</button></Tip>
       <Tip label="Send a reaction"><button className={cn("round-control", trayOpen && "is-active")} aria-pressed={trayOpen} aria-label="Send a reaction" onClick={() => setTrayOpen((open) => !open)}><Smile size={21} /></button></Tip>

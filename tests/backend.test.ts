@@ -146,7 +146,7 @@ test("a verified user still needs membership and receives only room-scoped media
     assert.equal(claims.video.roomJoin, true);
     assert.equal(claims.video.roomAdmin, undefined);
     assert.equal(claims.video.roomCreate, undefined);
-    assert.deepEqual(claims.video.canPublishSources, ["microphone", "screen_share", "screen_share_audio"]);
+    assert.deepEqual(claims.video.canPublishSources, ["microphone", "camera", "screen_share", "screen_share_audio"]);
     assert.ok(claims.exp - claims.nbf <= 600, "Join tokens must expire within ten minutes");
     assert.equal(JSON.stringify(data).includes("test-secret-for-token-generation-only"), false);
   } finally {

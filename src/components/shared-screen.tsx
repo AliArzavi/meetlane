@@ -8,10 +8,12 @@ interface SharedScreenProps {
   /** LiveKit track; when given it is attached through LiveKit so adaptive stream sees the element and keeps it playing. */
   source?: Track;
   local: boolean;
+  label?: string;
   className?: string;
 }
 
-export function SharedScreen({ track, source, local, className }: SharedScreenProps) {
+/** Plays a video track: a shared screen or a camera. */
+export function SharedScreen({ track, source, local, label, className }: SharedScreenProps) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = ref.current;
@@ -25,6 +27,6 @@ export function SharedScreen({ track, source, local, className }: SharedScreenPr
     void video.play().catch(() => {});
     return () => { video.srcObject = null; };
   }, [track, source]);
-  // Screen audio is handled by the room's audio renderer, never this video.
-  return <video ref={ref} autoPlay muted playsInline className={className} aria-label={local ? "Your shared screen" : "Shared screen"} />;
+  // Audio is handled by the room's audio renderer, never this video.
+  return <video ref={ref} autoPlay muted playsInline className={className} aria-label={label ?? (local ? "Your shared screen" : "Shared screen")} />;
 }

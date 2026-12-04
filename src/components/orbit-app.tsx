@@ -18,11 +18,12 @@ import { playUiSound, setUiSoundsEnabled } from "@/lib/sounds";
 import { LeftMeeting, MeetingLobby, MeetingPrejoin } from "./meeting-entry";
 import { CallStage, ControlBar, InfoPanel, MeetingReadyCard, PeoplePanel, SidePanel, type CallPanel } from "./meeting-call";
 import { Avatar, OrbitLogo, Tip, clockLabel } from "./meeting-ui";
-import { CreateRoomDialog, HelpDialog, InviteDialog, SettingsDialog } from "./orbit-dialogs";
+import { CreateRoomDialog, HelpDialog, InviteDialog, SettingsDialog, type SettingsTab } from "./orbit-dialogs";
+import { DEFAULT_SETTINGS, readSettings, type MeetingSettings } from "@/lib/settings";
 import { Dialog } from "./ui/dialog";
 
 type Toast = { id: number; text: string; type: "success" | "error" | "info" };
-type StoredProfile = { name?: string; input?: string; output?: string; noiseCancellation?: boolean; sounds?: boolean };
+type StoredProfile = Record<string, unknown> & { name?: unknown };
 
 const EMPTY_ROOM: OrbitRoom = { id: "", name: "Your meetings", description: "Create a meeting to start a conversation.", category: "voice", isPrivate: false };
 const LEGACY_DEMO_ROOM_IDS = new Set(["preview-lounge", "preview-studio", "preview-focus", "preview-afterhours"]);
@@ -74,10 +75,8 @@ export function OrbitApp() {
   const [rooms, setRooms] = useState<OrbitRoom[]>([]);
   const [activeRoom, setActiveRoom] = useState<OrbitRoom>(EMPTY_ROOM);
   const [displayName, setDisplayName] = useState("Guest");
-  const [inputDeviceId, setInputDeviceId] = useState("default");
-  const [outputDeviceId, setOutputDeviceId] = useState("default");
-  const [noiseCancellation, setNoiseCancellation] = useState(true);
-  const [soundEffects, setSoundEffects] = useState(true);
+  const [settings, setSettings] = useState<MeetingSettings>(DEFAULT_SETTINGS);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("audio");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -106,7 +105,7 @@ export function OrbitApp() {
   messagesRef.current = messages;
   const notify = useCallback((text: string, type: Toast["type"] = "success") => setToast({ id: Date.now() + Math.random(), text, type }), []);
   const tokenProvider = useCallback(() => getLivekitToken(activeRoom.id), [activeRoom.id]);
-  const voice = useVoiceRoom({ preview, roomId: activeRoom.id, displayName, getToken: tokenProvider });
+  const voice = useVoiceRoom({ preview, roomId: activeRoom.id, displayName, settings, getToken: tokenProvider });
   const connected = voice.connectionState === "connected" || voice.connectionState === "reconnecting";
   const voiceAvailable = preview || voiceConfigured;
 
@@ -115,10 +114,7 @@ export function OrbitApp() {
     const name = typeof profile.name === "string" ? profile.name.trim() : "";
     const restoredName = name && name !== "Alex Morgan" ? name : "Guest";
     setDisplayName(restoredName);
-    if (profile.input) setInputDeviceId(profile.input);
-    if (profile.output) setOutputDeviceId(profile.output);
-    if (typeof profile.noiseCancellation === "boolean") setNoiseCancellation(profile.noiseCancellation);
-    if (typeof profile.sounds === "boolean") setSoundEffects(profile.sounds);
+    setSettings(readSettings(profile));
     const savedMessages = storedMessages(readStorage<unknown>("orbit.saved", []));
     setSaved(savedMessages);
     const custom = storedRooms(readStorage<unknown>("orbit.rooms", []));
@@ -165,9 +161,9 @@ export function OrbitApp() {
 
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem("orbit.profile", JSON.stringify({ name: displayName, input: inputDeviceId, output: outputDeviceId, noiseCancellation, sounds: soundEffects })); } catch { /* storage may be unavailable */ }
-  }, [ready, displayName, inputDeviceId, outputDeviceId, noiseCancellation, soundEffects]);
-  useEffect(() => { setUiSoundsEnabled(soundEffects); }, [soundEffects]);
+    try { localStorage.setItem("orbit.profile", JSON.stringify({ name: displayName, ...settings })); } catch { /* storage may be unavailable */ }
+  }, [ready, displayName, settings]);
+  useEffect(() => { setUiSoundsEnabled(settings.sounds); }, [settings.sounds]);
   useEffect(() => { setNow(new Date()); const timer = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(timer); }, []);
 
   useEffect(() => {
@@ -282,6 +278,22 @@ export function OrbitApp() {
     const turningOn = !voice.microphoneEnabled;
     void runVoice(async () => { await voice.toggleMicrophone(); playUiSound(turningOn ? "unmute" : "mute"); });
   }, [runVoice, voice]);
+  const toggleCamera = useCallback(() => {
+    const turningOn = !voice.cameraEnabled;
+    void runVoice(async () => { await voice.toggleCamera(); playUiSound(turningOn ? "unmute" : "mute"); });
+  }, [runVoice, voice]);
+  const openSettings = useCallback((tab: SettingsTab = "audio") => { setSettingsTab(tab); setDialog("settings"); }, []);
+  /** Saves a settings change and applies it to the live call right away where it can be. */
+  const updateSettings = useCallback((patch: Partial<MeetingSettings>) => {
+    setSettings((current) => ({ ...current, ...patch }));
+    if (patch.sounds !== undefined) { setUiSoundsEnabled(patch.sounds); if (patch.sounds) playUiSound("unmute"); }
+    if (!connected) return;
+    if (patch.inputDeviceId !== undefined) void runVoice(() => voice.setInputDevice(patch.inputDeviceId!));
+    if (patch.outputDeviceId !== undefined) void runVoice(() => voice.setOutputDevice(patch.outputDeviceId!));
+    if (patch.cameraDeviceId !== undefined) void runVoice(() => voice.setCameraDevice(patch.cameraDeviceId!));
+    if (patch.noise !== undefined) void runVoice(() => voice.setNoiseMode(patch.noise!));
+    if (patch.videoQuality !== undefined) void runVoice(() => voice.setVideoQuality(patch.videoQuality!));
+  }, [connected, runVoice, voice]);
   const toggleSound = useCallback(() => { playUiSound(voice.deafened || voice.audioBlocked ? "unmute" : "mute"); voice.toggleDeafen(); }, [voice]);
   const togglePresent = useCallback(() => {
     const stopping = voice.screenSharing;
@@ -300,8 +312,10 @@ export function OrbitApp() {
       const key = event.key.toLowerCase();
       if ((event.metaKey || event.ctrlKey) && key === "k") { event.preventDefault(); setDialog("search"); return; }
       if ((event.metaKey || event.ctrlKey) && key === "d" && connected) { event.preventDefault(); toggleMic(); return; }
+      if ((event.metaKey || event.ctrlKey) && key === "e" && connected) { event.preventDefault(); toggleCamera(); return; }
       if (target.closest("input,textarea,select,[contenteditable=true]") || dialog || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       if (key === "m" && connected) { event.preventDefault(); toggleMic(); }
+      if (key === "e" && connected) { event.preventDefault(); toggleCamera(); }
       if (key === "d" && connected) { event.preventDefault(); toggleSound(); }
       if (key === "h" && connected) { event.preventDefault(); toggleHand(); }
       if (key === "c" && activeRoom.id && !left) { event.preventDefault(); togglePanel("chat"); }
@@ -309,7 +323,7 @@ export function OrbitApp() {
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [activeRoom.id, connected, dialog, left, toggleMic, toggleSound, toggleHand, togglePanel, togglePresent]);
+  }, [activeRoom.id, connected, dialog, left, toggleMic, toggleCamera, toggleSound, toggleHand, togglePanel, togglePresent]);
 
   useEffect(() => {
     if (!preview) return;
@@ -413,7 +427,7 @@ export function OrbitApp() {
     notify(exists ? "Message removed from saved." : "Message saved.");
   }
 
-  async function handleJoin(options: { microphoneEnabled: boolean; displayName: string }) {
+  async function handleJoin(options: { microphoneEnabled: boolean; cameraEnabled: boolean; displayName: string }) {
     const generation = selectionGeneration.current;
     if (!preview) {
       if (!voiceConfigured) {
@@ -426,13 +440,13 @@ export function OrbitApp() {
     }
     if (generation !== selectionGeneration.current) return;
     setDisplayName(options.displayName);
-    await voice.connect({ ...options, deviceId: inputDeviceId, noiseCancellation });
+    await voice.connect(options);
     if (generation !== selectionGeneration.current) return;
     playUiSound("join");
     setLeft(false);
     setReadyCardClosed(false);
     setChatSeenAt(new Date().toISOString());
-    if (outputDeviceId !== "default") await runVoice(() => voice.setOutputDevice(outputDeviceId));
+    if (settings.outputDeviceId !== "default") await runVoice(() => voice.setOutputDevice(settings.outputDeviceId));
   }
 
   async function leave() {
@@ -488,31 +502,28 @@ export function OrbitApp() {
         {now && <span className="header-clock" suppressHydrationWarning>{clockLabel(now, true)}</span>}
         <Tip label="Keyboard shortcuts" side="bottom"><button className="icon-button" aria-label="Keyboard shortcuts" onClick={() => setDialog("help")}><CircleHelp size={21} /></button></Tip>
         {view === "prejoin" && <Tip label="Meeting chat" side="bottom"><button className={cn("icon-button", panel === "chat" && "is-active")} aria-label={panel === "chat" ? "Hide chat" : "Show chat"} onClick={() => togglePanel("chat")}><MessageSquareText size={21} /></button></Tip>}
-        <Tip label="Settings" side="bottom"><button className="icon-button" aria-label="Open settings" onClick={() => setDialog("settings")}><Settings2 size={21} /></button></Tip>
-        <Tip label={displayName} side="bottom"><button className="header-avatar" aria-label="Your profile" onClick={() => setDialog("settings")}><Avatar name={displayName} size={34} /></button></Tip>
+        <Tip label="Settings" side="bottom"><button className="icon-button" aria-label="Open settings" onClick={() => openSettings()}><Settings2 size={21} /></button></Tip>
+        <Tip label={displayName} side="bottom"><button className="header-avatar" aria-label="Your profile" onClick={() => openSettings("general")}><Avatar name={displayName} size={34} /></button></Tip>
       </div>
     </header>}
     <main className="meet-main" id="meeting-stage">
       <div className="view-frame" key={view}>
         {view === "home" && <MeetingLobby rooms={rooms} preview={preview} ready={ready} startupError={startupError} incomingLinkError={incomingLinkError} onCreate={() => setDialog("create")} onInstant={handleInstant} onRetry={() => setStartupAttempt((count) => count + 1)} onSelect={(room) => void selectRoom(room)} onOpenLink={handleOpenLink} />}
-        {view === "prejoin" && <MeetingPrejoin key={activeRoom.id} room={activeRoom} displayName={displayName} preview={preview} voiceAvailable={voiceAvailable} inputDeviceId={inputDeviceId} outputDeviceId={outputDeviceId} noiseCancellation={noiseCancellation} onInputDeviceChange={setInputDeviceId} onOutputDeviceChange={setOutputDeviceId} onJoin={handleJoin} onInvite={() => setDialog("invite")} />}
+        {view === "prejoin" && <MeetingPrejoin key={activeRoom.id} room={activeRoom} displayName={displayName} preview={preview} voiceAvailable={voiceAvailable} settings={settings} onSettingsChange={updateSettings} onJoin={handleJoin} onInvite={() => setDialog("invite")} onOpenSettings={() => openSettings()} />}
         {view === "left" && <LeftMeeting onRejoin={() => setLeft(false)} onHome={goHome} />}
-        {view === "call" && <CallStage participants={voice.participants} levels={voice.levels} screenTracks={voice.screenTracks} preview={preview} pinnedId={pinnedId} reactions={voice.reactions} reconnecting={voice.connectionState === "reconnecting"} audioBlocked={voice.audioBlocked} onPin={setPinnedId} onStopPresenting={togglePresent} onEnableAudio={voice.toggleDeafen}
+        {view === "call" && <CallStage participants={voice.participants} levels={voice.levels} screenTracks={voice.screenTracks} preview={preview} pinnedId={pinnedId} mirrorSelf={settings.mirrorVideo} reactions={voice.reactions} reconnecting={voice.connectionState === "reconnecting"} audioBlocked={voice.audioBlocked} onPin={setPinnedId} onStopPresenting={togglePresent} onEnableAudio={voice.toggleDeafen}
           overlay={alone && !readyCardClosed && !panel && inviteUrl ? <MeetingReadyCard inviteUrl={inviteUrl} onInvite={() => setDialog("invite")} onClose={() => setReadyCardClosed(true)} /> : null} />}
       </div>
       {panel && activeRoom.id && (view === "call" || view === "prejoin") && (panel === "chat" ? chatPanel
         : panel === "people" ? <SidePanel title={PANEL_TITLES.people} onClose={() => setPanel(null)}><PeoplePanel participants={voice.participants} levels={voice.levels} onInvite={() => setDialog("invite")} /></SidePanel>
         : <SidePanel title={PANEL_TITLES.info} onClose={() => setPanel(null)}><InfoPanel room={activeRoom} inviteUrl={inviteUrl} preview={preview} /></SidePanel>)}
     </main>
-    {connected && <ControlBar clock={meetingClock} meetingName={activeRoom.name} microphoneEnabled={voice.microphoneEnabled} deafened={voice.deafened} audioBlocked={voice.audioBlocked} screenSharing={voice.screenSharing} handRaised={voice.handRaised} panel={panel} unread={unread} participantCount={voice.participants.length} savedCount={saved.length}
-      onMic={toggleMic} onAudioSettings={() => setDialog("settings")} onSound={toggleSound} onPresent={togglePresent} onHand={toggleHand} onReaction={voice.sendReaction} onLeave={() => void leave()} onPanel={togglePanel} onSettings={() => setDialog("settings")} onHelp={() => setDialog("help")} onSaved={() => setDialog("saved")} />}
+    {connected && <ControlBar clock={meetingClock} meetingName={activeRoom.name} microphoneEnabled={voice.microphoneEnabled} cameraEnabled={voice.cameraEnabled} deafened={voice.deafened} audioBlocked={voice.audioBlocked} screenSharing={voice.screenSharing} handRaised={voice.handRaised} panel={panel} unread={unread} participantCount={voice.participants.length} savedCount={saved.length}
+      onMic={toggleMic} onCamera={toggleCamera} onVideoSettings={() => openSettings("video")} onAudioSettings={() => openSettings("audio")} onSound={toggleSound} onPresent={togglePresent} onHand={toggleHand} onReaction={voice.sendReaction} onLeave={() => void leave()} onPanel={togglePanel} onSettings={() => openSettings()} onHelp={() => setDialog("help")} onSaved={() => setDialog("saved")} />}
     <CreateRoomDialog open={dialog === "create"} onOpenChange={(open) => !open && setDialog(null)} onCreate={handleCreate} />
     <InviteDialog open={dialog === "invite" && Boolean(activeRoom.id)} onOpenChange={(open) => !open && setDialog(null)} inviteUrl={inviteUrl} roomName={activeRoom.name} preview={preview} />
-    <SettingsDialog open={dialog === "settings"} onOpenChange={(open) => !open && setDialog(null)} displayName={displayName} onDisplayNameChange={setDisplayName}
-      inputDeviceId={inputDeviceId} onInputDeviceChange={(id) => { setInputDeviceId(id); if (connected) void runVoice(() => voice.setInputDevice(id)); }}
-      outputDeviceId={outputDeviceId} onOutputDeviceChange={(id) => { setOutputDeviceId(id); if (connected) void runVoice(() => voice.setOutputDevice(id)); }}
-      noiseCancellation={noiseCancellation} onNoiseCancellationChange={(value) => { setNoiseCancellation(value); void runVoice(() => voice.setNoiseCancellation(value)); }}
-      soundEffects={soundEffects} onSoundEffectsChange={(value) => { setSoundEffects(value); setUiSoundsEnabled(value); if (value) playUiSound("unmute"); }} />
+    <SettingsDialog open={dialog === "settings"} onOpenChange={(open) => !open && setDialog(null)} initialTab={settingsTab} inCall={connected} displayName={displayName} onDisplayNameChange={setDisplayName}
+      settings={settings} onSettingsChange={updateSettings} noiseStatus={voice.noiseStatus} />
     <HelpDialog open={dialog === "help"} onOpenChange={(open) => !open && setDialog(null)} />
     <Dialog open={dialog === "search"} onOpenChange={(open) => !open && setDialog(null)} title="Search" description="Find a meeting or a message."><div className="global-search"><Search size={19} /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search meetings and messages" aria-label="Search rooms and messages" /></div><div className="search-results"><span className="results-label">MEETINGS</span>{filteredRooms.map((room) => <button key={room.id} className="search-result" onClick={() => { void selectRoom(room); setDialog(null); }}><Volume2 size={18} /><div><strong>{room.name}</strong><span>{room.description}</span></div><ArrowUpRight size={15} /></button>)}{filteredMessages.length > 0 && <span className="results-label">MESSAGES</span>}{filteredMessages.map((message) => <button key={message.id} className="search-result" onClick={() => { setPanel("chat"); setDialog(null); }}><MessageSquareText size={17} /><div><strong>{message.author}</strong><span>{message.body}</span></div></button>)}{!filteredRooms.length && !filteredMessages.length && <p className="empty-dialog">No results. Try another word.</p>}</div></Dialog>
     <Dialog open={dialog === "saved"} onOpenChange={(open) => !open && setDialog(null)} title="Saved messages" description="Messages you’ve kept for later."><div className="saved-messages">{saved.length ? saved.map((message) => <article key={message.id}><Bookmark size={17} /><div><strong>{message.author}</strong><p dir="auto">{message.body}</p><ChatTime date={message.createdAt} /></div><button className="icon-button" aria-label="Remove saved message" onClick={() => toggleSaved(message)}><X size={15} /></button></article>) : <div className="dialog-empty-art"><Bookmark size={25} /><p>Save a message from the chat to find it here.</p></div>}</div></Dialog>
