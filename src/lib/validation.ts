@@ -2,6 +2,24 @@ import { z } from "zod";
 
 export const roomIdSchema = z.uuid("Choose a valid room.");
 
+export type MeetingReference = { kind: "invite" | "room" | "code"; value: string };
+
+export function readMeetingLink(params: URLSearchParams): MeetingReference | null {
+  if (params.has("invite")) return { kind: "invite", value: params.get("invite") ?? "" };
+  if (params.has("room")) return { kind: "room", value: params.get("room") ?? "" };
+  return null;
+}
+
+export function parseMeetingReference(input: string): MeetingReference | null {
+  const value = input.trim();
+  if (roomIdSchema.safeParse(value).success) return { kind: "code", value: value.toLowerCase() };
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" || url.protocol === "http:") return readMeetingLink(url.searchParams);
+  } catch { /* The value is neither a code nor a complete URL. */ }
+  return null;
+}
+
 export const tokenRequestSchema = z.object({ roomId: roomIdSchema }).strict();
 
 export const createRoomSchema = z.object({

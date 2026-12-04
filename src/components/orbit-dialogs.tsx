@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, AudioLines, Check, ChevronDown, Copy, Headphones, Info, Link2, LoaderCircle, LockKeyhole, Mic, MicOff, Monitor, Radio, ShieldCheck, Users, Volume2 } from "lucide-react";
+import { ArrowRight, AudioLines, Bell, Check, ChevronDown, Copy, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, ShieldCheck, Sparkles, Users, Volume2 } from "lucide-react";
 import { Dialog } from "./ui/dialog";
 import "./orbit-dialogs.css";
 
@@ -80,42 +80,11 @@ export function InviteDialog({ open, onOpenChange, inviteUrl, roomName, preview 
   </Dialog>;
 }
 
-export function PrejoinDialog({ open, onOpenChange, roomName, displayName, onDisplayNameChange, onJoin, preview }: ControlledDialog & {
-  roomName: string;
-  displayName: string;
-  onDisplayNameChange: (name: string) => void;
-  onJoin: (options: { microphoneEnabled: boolean; deviceId?: string; displayName?: string }) => Promise<void>;
-  preview: boolean;
-}) {
-  const [name, setName] = useState(displayName);
-  const [microphone, setMicrophone] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => { if (open) { setName(displayName); setError(""); } }, [open, displayName]);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (name.trim().length < 2) { setError("Enter a name with at least 2 characters."); return; }
-    setBusy(true); setError("");
-    try { onDisplayNameChange(name.trim()); await onJoin({ microphoneEnabled: microphone, displayName: name.trim() }); onOpenChange(false); }
-    catch (cause) { setError(errorText(cause)); }
-    finally { setBusy(false); }
-  }
-
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }} title={`Join ${roomName}`} description="Check your name and microphone before joining.">
-    <form className="od-form" onSubmit={submit}>
-      <div className="od-prejoin-card"><span className="od-prejoin-avatar">{(name.trim() || "You").slice(0, 2).toUpperCase()}</span><span className="od-prejoin-state"><span className="od-live-dot" />{preview ? "Local preview" : "Ready to join"}</span></div>
-      <label className="od-label" htmlFor="od-display-name">Display name</label>
-      <input id="od-display-name" className="od-input od-standalone-input" minLength={2} maxLength={32} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" autoComplete="nickname" required />
-      <button className="od-toggle-row" type="button" role="switch" aria-checked={microphone} onClick={() => setMicrophone(!microphone)}><span className="od-toggle-icon">{microphone ? <Mic size={18} /> : <MicOff size={18} />}</span><span className="od-toggle-copy"><strong>Join with your microphone {microphone ? "on" : "off"}</strong><small>You can change this any time in the room.</small></span><span className={`od-switch ${microphone ? "od-on" : ""}`} /></button>
-      {preview ? <Notice>Preview is local. Your microphone and screen stay on this device.</Notice> : <p className="od-privacy-note"><ShieldCheck size={14} />Your browser will ask before accessing your microphone.</p>}
-      {error ? <p className="od-error" role="alert">{error}</p> : null}
-      <SubmitButton busy={busy}>{busy ? "Getting you connected…" : preview ? "Enter preview room" : "Join voice room"}</SubmitButton>
-    </form>
-  </Dialog>;
-}
-
-export function SettingsDialog({ open, onOpenChange, displayName, onDisplayNameChange, inputDeviceId, onInputDeviceChange, outputDeviceId, onOutputDeviceChange }: ControlledDialog & {
+export function SettingsDialog({ open, onOpenChange, displayName, onDisplayNameChange, inputDeviceId, onInputDeviceChange, outputDeviceId, onOutputDeviceChange, noiseCancellation, onNoiseCancellationChange, soundEffects, onSoundEffectsChange }: ControlledDialog & {
+  noiseCancellation: boolean;
+  onNoiseCancellationChange: (enabled: boolean) => void;
+  soundEffects: boolean;
+  onSoundEffectsChange: (enabled: boolean) => void;
   displayName: string;
   onDisplayNameChange: (name: string) => void;
   inputDeviceId: string;
@@ -178,7 +147,7 @@ export function SettingsDialog({ open, onOpenChange, displayName, onDisplayNameC
     setError(""); setBusy(true);
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone testing needs HTTPS or localhost and a supported browser.");
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: inputDeviceId && inputDeviceId !== "default" ? { exact: inputDeviceId } : undefined, echoCancellation: true, noiseSuppression: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: inputDeviceId && inputDeviceId !== "default" ? { exact: inputDeviceId } : undefined, echoCancellation: true, noiseSuppression: noiseCancellation, autoGainControl: true } });
       if (!activeRef.current || operationRef.current !== operation) { stream.getTracks().forEach((track) => track.stop()); return; }
       streamRef.current = stream;
       const context = new AudioContext(); audioContextRef.current = context;
@@ -222,6 +191,8 @@ export function SettingsDialog({ open, onOpenChange, displayName, onDisplayNameC
       {!outputSupported ? <p className="od-inline-hint">This browser uses your system's default speaker.</p> : null}
       <div className="od-mic-test"><div><strong>Microphone test</strong><p>{testing ? "Speak to check your input level." : "Check your level before joining."}</p></div><button type="button" className={`od-secondary ${testing ? "od-testing" : ""}`} onClick={toggleTest} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <AudioLines size={15} />}{testing ? "Stop test" : "Test mic"}</button></div>
       <div className="od-meter" role="meter" aria-label="Microphone input level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>{Array.from({ length: 32 }, (_, index) => <i className={testing && index / 32 < level ? "od-meter-lit" : ""} key={index} />)}</div>
+      <button type="button" role="switch" aria-checked={noiseCancellation} className="od-toggle-row" onClick={() => onNoiseCancellationChange(!noiseCancellation)}><span className="od-toggle-icon"><Sparkles size={18} /></span><span className="od-toggle-copy"><strong>Noise cancellation</strong><small>Filters out background noise like typing and fans.</small></span><span className={`od-switch ${noiseCancellation ? "od-on" : ""}`} /></button>
+      <button type="button" role="switch" aria-checked={soundEffects} className="od-toggle-row" onClick={() => onSoundEffectsChange(!soundEffects)}><span className="od-toggle-icon"><Bell size={18} /></span><span className="od-toggle-copy"><strong>Sound effects</strong><small>Play sounds for joining, leaving, mute, hands and messages.</small></span><span className={`od-switch ${soundEffects ? "od-on" : ""}`} /></button>
       <p className="od-privacy-note"><ShieldCheck size={14} />Mic tests stay on this device. Nothing is recorded.</p>
     </div> : <form id="od-profile-panel" role="tabpanel" aria-labelledby="od-profile-tab" className="od-settings-panel od-form" onSubmit={(event) => { event.preventDefault(); if (name.trim().length < 2) { setError("Your name needs at least 2 characters."); return; } onDisplayNameChange(name.trim()); setSaved(true); setError(""); }}>
       <div className="od-profile-preview"><span className="od-profile-avatar">{(name.trim() || "You").slice(0, 2).toUpperCase()}</span><div><strong>{name.trim() || "Your name"}</strong><span><i className="od-live-dot" />Around for a good conversation</span></div></div>
@@ -235,14 +206,17 @@ export function SettingsDialog({ open, onOpenChange, displayName, onDisplayNameC
 
 export function HelpDialog({ open, onOpenChange }: ControlledDialog) {
   const shortcuts = [
-    { icon: Mic, label: "Toggle microphone", keys: ["M"] },
-    { icon: Headphones, label: "Toggle deafen", keys: ["D"] },
-    { icon: Radio, label: "Open or close chat", keys: ["C"] },
-    { icon: Monitor, label: "Start or stop screen sharing", keys: ["Shift", "S"] },
+    { icon: Mic, label: "Turn microphone on or off", keys: ["M"] },
+    { icon: Mic, label: "Turn microphone on or off", keys: ["Ctrl", "D"] },
+    { icon: Headphones, label: "Turn sound on or off", keys: ["D"] },
+    { icon: Hand, label: "Raise or lower your hand", keys: ["H"] },
+    { icon: MessageSquareText, label: "Open or close chat", keys: ["C"] },
+    { icon: Monitor, label: "Start or stop presenting", keys: ["Shift", "S"] },
+    { icon: Info, label: "Search meetings and messages", keys: ["Ctrl", "K"] },
     { icon: ArrowRight, label: "Close a dialog", keys: ["Esc"] },
   ];
   return <Dialog open={open} onOpenChange={onOpenChange} title="Keyboard shortcuts" description="Quick controls while you're in a room.">
-    <div className="od-shortcuts">{shortcuts.map(({ icon: Icon, label, keys }) => <div className="od-shortcut" key={label}><span><Icon size={17} />{label}</span><span className="od-key-group">{keys.map((key) => <kbd key={key}>{key}</kbd>)}</span></div>)}</div>
+    <div className="od-shortcuts">{shortcuts.map(({ icon: Icon, label, keys }) => <div className="od-shortcut" key={label + keys.join("+")}><span><Icon size={17} />{label}</span><span className="od-key-group">{keys.map((key) => <kbd key={key}>{key}</kbd>)}</span></div>)}</div>
     <Notice>Shortcuts work while you're in the room, and pause when you're typing or have a dialog open.</Notice>
   </Dialog>;
 }

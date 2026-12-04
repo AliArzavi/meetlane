@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GET, POST } from "../src/app/api/livekit/route";
-import { createRoomSchema, messageSchema, readBearerToken, tokenAvailability, tokenRequestSchema } from "../src/lib/validation";
+import { createRoomSchema, messageSchema, parseMeetingReference, readBearerToken, readMeetingLink, tokenAvailability, tokenRequestSchema } from "../src/lib/validation";
 
 const roomId = "9e01ad62-713b-46c0-a216-0a437af39cb1";
+
+test("meeting entry accepts existing invite links, public links and pasted codes", () => {
+  assert.deepEqual(parseMeetingReference(` https://orbit.example/?invite=${roomId} `), { kind: "invite", value: roomId });
+  assert.deepEqual(parseMeetingReference(`https://orbit.example/?room=${roomId}`), { kind: "room", value: roomId });
+  assert.deepEqual(parseMeetingReference(roomId.toUpperCase()), { kind: "code", value: roomId });
+  assert.deepEqual(readMeetingLink(new URLSearchParams("invite=")), { kind: "invite", value: "" });
+  assert.equal(parseMeetingReference("https://orbit.example/"), null);
+  assert.equal(parseMeetingReference("javascript:example?invite=123"), null);
+});
 
 test("voice endpoint refuses unauthenticated calls before reading upstream configuration", async () => {
   const response = await POST(new Request("http://localhost/api/livekit", { method: "POST", body: JSON.stringify({ roomId }) }));
