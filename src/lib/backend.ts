@@ -76,21 +76,51 @@ async function currentSession(): Promise<Session> {
   return data.session;
 }
 
+/** The user the server has confirmed still exists during this page load. */
+let verifiedUserId: string | null = null;
+
+/** Auth errors that mean the saved session points at a user that no longer exists (deleted, or its session revoked). */
+function isStaleSessionError(error: { status?: number; code?: string } | null) {
+  if (!error) return false;
+  return error.status === 401 || error.status === 403 || error.status === 404
+    || ["user_not_found", "session_not_found", "bad_jwt", "refresh_token_not_found"].includes(error.code ?? "");
+}
+
+async function signInFresh(client: SupabaseClient, name: string): Promise<Session> {
+  const { data, error } = await client.auth.signInAnonymously({ options: { data: { display_name: name } } });
+  if (error || !data.session) throw new Error("Could not sign in. Check that anonymous sign-in is enabled in Supabase.");
+  verifiedUserId = data.session.user.id;
+  return data.session;
+}
+
+/** A write failed because the signed-in user is missing from auth.users: re-verify on the next ensureSession. */
+function forgetVerifiedUser(error: { code?: string } | null) {
+  if (error?.code === "23503") { verifiedUserId = null; return true; }
+  return false;
+}
+
 export async function ensureSession(displayName: string): Promise<Session> {
   const name = displayNameSchema.parse(displayName);
   const client = requireClient();
   const { data: existing, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw new Error("Could not restore your session. Please try again.");
-  if (existing.session) {
-    if (existing.session.user.user_metadata.display_name !== name) {
-      const { error } = await client.auth.updateUser({ data: { display_name: name } });
-      if (error) throw new Error("Could not update your display name.");
+  if (!existing.session) return signInFresh(client, name);
+  // getSession only reads the browser's copy. Ask the server once per page load
+  // whether this user still exists; a deleted user makes every write fail.
+  if (verifiedUserId !== existing.session.user.id) {
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError || !userData.user) {
+      if (!isStaleSessionError(userError)) throw new Error("Could not restore your session. Check your connection and try again.");
+      await client.auth.signOut({ scope: "local" }).catch(() => {});
+      return signInFresh(client, name);
     }
-    return currentSession();
+    verifiedUserId = userData.user.id;
   }
-  const { data, error } = await client.auth.signInAnonymously({ options: { data: { display_name: name } } });
-  if (error || !data.session) throw new Error("Could not sign in. Check that anonymous sign-in is enabled in Supabase.");
-  return data.session;
+  if (existing.session.user.user_metadata.display_name !== name) {
+    const { error } = await client.auth.updateUser({ data: { display_name: name } });
+    if (error) throw new Error("Could not update your display name.");
+  }
+  return currentSession();
 }
 
 export async function listRooms(): Promise<OrbitRoom[]> {
@@ -106,6 +136,7 @@ export async function createRoom(input: { name: string; description: string; cat
     p_name: room.name, p_description: room.description, p_category: room.category, p_is_private: room.isPrivate,
   });
   const row = Array.isArray(data) ? data[0] : data;
+  if (forgetVerifiedUser(error)) throw new Error("Your sign-in had expired and has been refreshed. Please try again.");
   if (error || !row) throw new Error("Could not create the room. Please try again.");
   return toRoom(row as RoomRow);
 }
@@ -132,6 +163,7 @@ export async function joinRoom(room: OrbitRoom, inviteCode?: string): Promise<vo
     return;
   }
   const { error } = await client.from("room_members").insert({ room_id: room.id, user_id: session.user.id, role: "member" });
+  if (forgetVerifiedUser(error)) throw new Error("Your sign-in had expired and has been refreshed. Please try again.");
   if (error && error.code !== "23505") throw new Error(room.isPrivate ? "An invitation is required to join this room." : "Could not join this room. Please try again.");
 }
 
@@ -148,6 +180,7 @@ export async function sendMessage(roomId: string, body: string, author: string):
   const name = displayNameSchema.parse(author);
   const session = await currentSession();
   const { data, error } = await requireClient().from("messages").insert({ room_id: roomId, user_id: session.user.id, author: name, body: text }).select("id,room_id,user_id,author,body,created_at").single();
+  if (forgetVerifiedUser(error)) throw new Error("Your sign-in had expired and has been refreshed. Please try again.");
   if (error || !data) throw new Error("Your message could not be sent. Please try again.");
   return toMessage(data as MessageRow);
 }
