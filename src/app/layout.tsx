@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Orbit Meet — Crystal-clear voice meetings",
   description: "A simple space for voice meetings, screen sharing, and team conversations.",
-  icons: { icon: "/favicon.svg", apple: "/favicon.svg" },
+  icons: { icon: [{ url: "/favicon.svg?v=2", type: "image/svg+xml" }], apple: "/favicon.svg?v=2" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
 

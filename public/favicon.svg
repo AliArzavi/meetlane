@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="20" fill="#d5ff70"/><ellipse cx="32" cy="32" rx="24" ry="12" transform="rotate(-35 32 32)" fill="none" stroke="#171c14" stroke-width="5"/><circle cx="32" cy="32" r="7" fill="#171c14"/><circle cx="51" cy="19" r="5" fill="#171c14"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4285f4"/>
+      <stop offset=".55" stop-color="#1a73e8"/>
+      <stop offset="1" stop-color="#0b57d0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#g)"/>
+  <rect x="12" y="27" width="6" height="10" rx="3" fill="#fff" opacity=".75"/>
+  <rect x="22" y="19" width="6" height="26" rx="3" fill="#fff"/>
+  <rect x="32" y="13" width="6" height="38" rx="3" fill="#fff"/>
+  <rect x="42" y="22" width="6" height="20" rx="3" fill="#fff"/>
+  <circle cx="53" cy="32" r="3.2" fill="#fbbc04"/>
+</svg>

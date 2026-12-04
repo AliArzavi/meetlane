@@ -38,7 +38,7 @@ function ParticipantTile({ person, levels, pinned, compact, floating, onPin }: {
     <span className="tile-status">{person.isMuted ? <span className="tile-muted" title="Microphone off"><MicOff size={compact || floating ? 14 : 17} /></span> : <SpeakingBars level={level} active={speaking} />}</span>
     {person.handRaised && <span className="tile-hand" title="Hand raised"><Hand size={compact ? 14 : 17} /></span>}
     <div className="tile-name">{poor && <SignalLow size={15} className="tile-signal" aria-label="Weak connection" />}<span>{person.isLocal ? "You" : person.name}</span></div>
-    {!floating && <div className="tile-actions"><Tip label={pinned ? "Unpin" : `Pin ${person.isLocal ? "yourself" : person.name}`}><button aria-label={pinned ? "Unpin" : `Pin ${person.name}`} onClick={() => onPin(pinned ? null : person.id)}>{pinned ? <PinOff size={19} /> : <Pin size={19} />}</button></Tip></div>}
+    {!floating && <div className="tile-actions"><Tip label={pinned ? "Unpin" : `Pin ${person.isLocal ? "yourself" : person.name}`}><button aria-label={pinned ? "Unpin" : `Pin ${person.name}`} onClick={() => onPin(pinned ? null : person.id)}>{pinned ? <PinOff size={17} /> : <Pin size={17} />}</button></Tip></div>}
   </article>;
 }
 
