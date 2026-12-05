@@ -2,6 +2,7 @@
 #
 # Start it from Actions → "Release apps" → Run workflow (enter a version like 0.2.0),
 # or push a tag:  git tag v0.2.0 && git push origin v0.2.0
+# To rebuild only some apps for an existing version, list them in "platforms".
 #
 # Files get fixed names (no version), so the website can always link to
 # https://github.com/<owner>/<repo>/releases/latest/download/<file>.
@@ -18,6 +19,10 @@ on:
       version:
         description: "Version, e.g. 0.2.0 (no leading v)"
         required: true
+      platforms:
+        description: "Apps to build (comma-separated)"
+        required: false
+        default: "windows,macos,linux,android"
   push:
     tags: ["v*.*.*"]
 
@@ -39,6 +44,9 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
+      matrix: ${{ steps.platforms.outputs.matrix }}
+      desktop: ${{ steps.platforms.outputs.desktop }}
+      android: ${{ steps.platforms.outputs.android }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,6 +64,23 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Choose the apps to build
+        id: platforms
+        env:
+          INPUT_PLATFORMS: ${{ github.event.inputs.platforms }}
+        run: |
+          wanted=",$(echo "${INPUT_PLATFORMS:-windows,macos,linux,android}" | tr -d ' ' | tr 'A-Z' 'a-z'),"
+          all='[
+            {"id":"windows","name":"Windows","os":"windows-latest","args":"--bundles nsis,msi","rust-targets":""},
+            {"id":"macos","name":"macOS (universal)","os":"macos-latest","args":"--target universal-apple-darwin --bundles app,dmg","rust-targets":"aarch64-apple-darwin,x86_64-apple-darwin"},
+            {"id":"linux","name":"Linux","os":"ubuntu-22.04","args":"--bundles appimage,deb,rpm","rust-targets":""}
+          ]'
+          matrix=$(echo "$all" | jq -c --arg wanted "$wanted" '{include: [.[] | select($wanted | contains("," + .id + ","))]}')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "desktop=$(echo "$matrix" | jq '.include | length > 0')" >> "$GITHUB_OUTPUT"
+          case "$wanted" in *,android,*) echo "android=true" ;; *) echo "android=false" ;; esac >> "$GITHUB_OUTPUT"
+          echo "Building: $wanted"
 
       - name: Create the draft release
         env:
@@ -75,20 +100,10 @@ jobs:
   desktop:
     name: ${{ matrix.name }}
     needs: prepare
+    if: needs.prepare.outputs.desktop == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: Windows
-            os: windows-latest
-            args: --bundles nsis,msi
-          - name: macOS (universal)
-            os: macos-latest
-            args: --target universal-apple-darwin --bundles app,dmg
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-          - name: Linux
-            os: ubuntu-22.04
-            args: --bundles appimage,deb,rpm
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -101,8 +116,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
+          # GStreamer plugins are bundled into the AppImage for WebRTC audio/video.
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-nice
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-nice
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -156,6 +172,7 @@ jobs:
   android:
     name: Android
     needs: prepare
+    if: needs.prepare.outputs.android == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -169,11 +186,12 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Android NDK
+      - name: Android SDK and NDK
         run: |
-          sdkmanager --install "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          # The runner already has the Android SDK; add the exact NDK and build tools we use.
+          sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" --install "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0" "platform-tools" >/dev/null
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
@@ -241,6 +259,8 @@ jobs:
   publish:
     name: Publish release
     needs: [prepare, desktop, android]
+    # Publish when nothing failed (apps that weren't asked for are skipped, not failed).
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     steps:
       - name: Publish
