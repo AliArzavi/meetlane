@@ -1,4 +1,4 @@
-//! The icon next to the Windows clock: call status, quick mute, leave, and app options.
+//! The tray / menu bar icon: call status, quick mute, leave, and app options.
 
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
@@ -42,7 +42,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let mute_label = if call.muted { "Unmute microphone" } else { "Mute microphone" };
     let mute = MenuItem::with_id(app, "toggle_mute", mute_label, call.in_call, None::<&str>)?;
     let leave = MenuItem::with_id(app, "leave", "Leave call", call.in_call, None::<&str>)?;
-    let autostart = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, settings.start_with_system, None::<&str>)?;
+    let autostart = CheckMenuItem::with_id(app, "autostart", crate::autostart_label(), true, settings.start_with_system, None::<&str>)?;
     let keep = CheckMenuItem::with_id(app, "close_to_tray", "Keep running when closed", true, settings.close_to_tray, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Orbit Meet", true, None::<&str>)?;
     let separator = || PredefinedMenuItem::separator(app);

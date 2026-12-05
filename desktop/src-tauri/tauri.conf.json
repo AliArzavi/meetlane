@@ -15,12 +15,12 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": "all",
     "publisher": "Orbit Meet",
     "copyright": "Orbit Meet",
     "category": "SocialNetworking",
-    "shortDescription": "Crystal-clear voice meetings",
-    "longDescription": "Orbit Meet for Windows: voice and video meetings, screen sharing and chat, with system-wide mute, push-to-talk and a tray icon.",
+    "shortDescription": "Crystal-clear voice and video meetings",
+    "longDescription": "Orbit Meet: voice and video meetings, screen sharing and chat, with system-wide mute, push-to-talk, notifications and a tray icon.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -29,17 +29,69 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
       "nsis": {
         "installMode": "currentUser",
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/nsis-header.bmp",
+        "sidebarImage": "installer/nsis-sidebar.bmp"
+      },
+      "wix": {
+        "bannerPath": "installer/wix-banner.bmp",
+        "dialogImagePath": "installer/wix-dialog.bmp"
       }
+    },
+    "homepage": "https://voice-chat-khaki.vercel.app",
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-",
+      "entitlements": "./Entitlements.plist",
+      "dmg": {
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        },
+        "appPosition": {
+          "x": 180,
+          "y": 190
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 190
+        }
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-plugins-bad",
+          "gstreamer1.0-nice"
+        ]
+      },
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "rpm": {
+        "depends": [
+          "gstreamer1-plugins-good",
+          "gstreamer1-plugins-bad-free"
+        ]
+      }
+    },
+    "android": {
+      "minSdkVersion": 26
     }
   },
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["orbitmeet"]
+        "schemes": [
+          "orbitmeet"
+        ]
       }
     }
   }

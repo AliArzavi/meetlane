@@ -1,7 +1,7 @@
 [package]
 name = "orbit-meet"
 version = "0.1.0"
-description = "Orbit Meet desktop app"
+description = "Orbit Meet for Windows, macOS, Linux and Android"
 authors = ["Orbit Meet"]
 edition = "2021"
 rust-version = "1.77"
@@ -14,21 +14,24 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
-tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 tauri-plugin-deep-link = "2"
-tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
-tauri-plugin-window-state = "2"
-tauri-plugin-autostart = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
 
-[target.'cfg(windows)'.dependencies]
-webview2-com = "0.39"
-windows = "0.62"
+# Computers only: one instance, global shortcuts, start at login, remembered window size.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-autostart = "2"
+
+# Linux: turn on WebRTC and camera/microphone in WebKitGTK.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_40"] }
 
 [profile.release]
 codegen-units = 1

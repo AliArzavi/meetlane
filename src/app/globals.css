@@ -666,3 +666,10 @@ button.brand-link:hover { background: var(--soft); }
 .update-banner button:hover { background: #aecbfa; }
 .update-banner .update-dismiss { display: grid; place-items: center; padding: 6px; background: transparent; color: #bdc1c6; }
 .update-banner .update-dismiss:hover { background: #ffffff1a; }
+
+/* "Get the app" link in the home header */
+.get-app-link { display: inline-flex; align-items: center; gap: 7px; height: 38px; margin-right: 6px; padding: 0 15px 0 12px; border: 1px solid var(--line); border-radius: 19px; color: var(--accent); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background .2s var(--ease), border-color .2s, transform .2s var(--ease); animation: fade-in .6s .3s both; }
+.get-app-link:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: var(--accent); transform: translateY(-1px); }
+.get-app-link svg { transition: transform .3s var(--ease-bounce); }
+.get-app-link:hover svg { transform: translateY(2px); }
+@media (max-width: 640px) { .get-app-link span { display: none; } .get-app-link { width: 38px; padding: 0; justify-content: center; } }

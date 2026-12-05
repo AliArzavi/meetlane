@@ -43,8 +43,14 @@ function tauri(): TauriGlobal | null {
   return (window as unknown as { __TAURI__?: TauriGlobal }).__TAURI__ ?? null;
 }
 
-export function isDesktopApp() {
+/** Inside any Orbit Meet app (computer or phone), as opposed to a browser tab. */
+export function isNativeApp() {
   return tauri() !== null;
+}
+
+/** Inside the computer app (Windows, macOS, Linux): tray, global shortcuts, mini window. */
+export function isDesktopApp() {
+  return tauri() !== null && !/android|iphone|ipad|ipod/i.test(navigator.userAgent);
 }
 
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T | undefined> {

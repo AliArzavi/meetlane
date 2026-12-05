@@ -2,11 +2,17 @@
 //! Only the Orbit Meet site may call them (see capabilities/remote.json).
 
 use serde::Serialize;
-use tauri::{AppHandle, LogicalSize, Manager, State};
+use tauri::{AppHandle, State};
+#[cfg(desktop)]
+use tauri::{LogicalSize, Manager};
+#[cfg(desktop)]
 use tauri_plugin_autostart::ManagerExt;
+#[cfg(desktop)]
 use tauri_plugin_notification::NotificationExt;
 
-use crate::{settings::{self, DesktopSettings}, shortcuts, show_main_window, tray, AppState, CallState, MAIN_WINDOW};
+#[cfg(desktop)]
+use crate::{shortcuts, tray, MAIN_WINDOW};
+use crate::{settings::{self, DesktopSettings}, show_main_window, AppState, CallState};
 
 fn clip(text: &str, max: usize) -> String {
     let text: String = text.chars().filter(|char| !char.is_control()).collect();
@@ -20,11 +26,15 @@ pub fn update_call_state(app: AppHandle, state: State<'_, AppState>, call: CallS
     if let Ok(mut current) = state.call.lock() {
         *current = call;
     }
+    #[cfg(desktop)]
     tray::refresh(&app);
+    #[cfg(mobile)]
+    let _ = app;
 }
 
-/// Shows a Windows notification, but only while Orbit Meet is in the background
+/// Shows a system notification, but only while Orbit Meet is in the background
 /// (or always when `always` is true, e.g. someone knocking).
+#[cfg(desktop)]
 #[tauri::command]
 pub fn notify(app: AppHandle, state: State<'_, AppState>, title: String, body: String, always: Option<bool>) -> Result<(), String> {
     let enabled = state.settings.lock().map(|settings| settings.notifications).unwrap_or(true);
@@ -44,7 +54,15 @@ pub fn notify(app: AppHandle, state: State<'_, AppState>, title: String, body: S
         .map_err(|error| error.to_string())
 }
 
+/// Phones pause the page in the background, so the web app's own alerts are enough there.
+#[cfg(mobile)]
+#[tauri::command]
+pub fn notify(_title: String, _body: String, _always: Option<bool>) -> Result<(), String> {
+    Ok(())
+}
+
 /// A small always-on-top window for keeping an eye on the call while you work.
+#[cfg(desktop)]
 #[tauri::command]
 pub fn set_mini_mode(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> Result<bool, String> {
     let window = app.get_webview_window(MAIN_WINDOW).ok_or("The window isn’t open.")?;
@@ -68,13 +86,23 @@ pub fn set_mini_mode(app: AppHandle, state: State<'_, AppState>, enabled: bool) 
     Ok(enabled)
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+pub fn set_mini_mode(_enabled: bool) -> Result<bool, String> {
+    Err("The mini window is only available on computers.".into())
+}
+
 #[tauri::command]
 pub fn get_desktop_settings(app: AppHandle, state: State<'_, AppState>) -> DesktopSettings {
+    #[cfg_attr(mobile, allow(unused_mut))]
     let mut current = state.settings.lock().map(|settings| settings.clone()).unwrap_or_default();
-    // The real autostart state wins: the person may have turned it off in Task Manager.
+    // The real autostart state wins: the person may have turned it off in the system settings.
+    #[cfg(desktop)]
     if let Ok(enabled) = app.autolaunch().is_enabled() {
         current.start_with_system = enabled;
     }
+    #[cfg(mobile)]
+    let _ = app;
     current
 }
 
@@ -86,18 +114,24 @@ pub fn set_desktop_settings(app: AppHandle, state: State<'_, AppState>, settings
     let next = DesktopSettings { mute_shortcut: clean(settings.mute_shortcut), push_to_talk_shortcut: clean(settings.push_to_talk_shortcut), ..settings };
     let previous = state.settings.lock().map(|settings| settings.clone()).unwrap_or_default();
 
-    if let Err(error) = shortcuts::apply(&app, &next) {
-        let _ = shortcuts::apply(&app, &previous);
-        return Err(error);
+    #[cfg(desktop)]
+    {
+        if let Err(error) = shortcuts::apply(&app, &next) {
+            let _ = shortcuts::apply(&app, &previous);
+            return Err(error);
+        }
+        let autostart = if next.start_with_system { app.autolaunch().enable() } else { app.autolaunch().disable() };
+        if let Err(error) = autostart {
+            return Err(format!("Couldn’t change “{}” ({error}).", crate::autostart_label()));
+        }
     }
-    let autostart = if next.start_with_system { app.autolaunch().enable() } else { app.autolaunch().disable() };
-    if let Err(error) = autostart {
-        return Err(format!("Couldn’t change “Start with Windows” ({error})."));
-    }
+    #[cfg(mobile)]
+    let _ = previous;
     settings::save(&app, &next)?;
     if let Ok(mut current) = state.settings.lock() {
         *current = next.clone();
     }
+    #[cfg(desktop)]
     tray::refresh(&app);
     Ok(next)
 }

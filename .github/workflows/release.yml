@@ -1,0 +1,250 @@
+# Builds the Orbit Meet apps and publishes them to GitHub Releases.
+#
+# Start it from Actions → "Release apps" → Run workflow (enter a version like 0.2.0),
+# or push a tag:  git tag v0.2.0 && git push origin v0.2.0
+#
+# Files get fixed names (no version), so the website can always link to
+# https://github.com/<owner>/<repo>/releases/latest/download/<file>.
+#
+# Android signing: set the secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and
+# ANDROID_KEY_ALIAS to sign every release with the same key (needed so people can update
+# without reinstalling). Without them the APK is signed with a one-off key.
+
+name: Release apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.2.0 (no leading v)"
+        required: true
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: 22
+
+jobs:
+  prepare:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then VERSION="${INPUT_VERSION#v}"; else VERSION="${GITHUB_REF_NAME#v}"; fi
+          # MSI installers only accept plain numbers (major.minor.patch).
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version must look like 1.2.3 (got '$VERSION')."; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          sed -e "s|__VERSION__|${VERSION}|g" -e "s|__BASE__|${BASE}|g" .github/release-notes.md > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; new files will replace the old ones."
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Orbit Meet $VERSION" --notes-file notes.md
+          fi
+
+  desktop:
+    name: ${{ matrix.name }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: --bundles nsis,msi
+          - name: macOS (universal)
+            os: macos-latest
+            args: --target universal-apple-darwin --bundles app,dmg
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - name: Linux
+            os: ubuntu-22.04
+            args: --bundles appimage,deb,rpm
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-nice
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+          key: ${{ matrix.os }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - run: npm ci
+
+      - name: Build
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          printf '{"version":"%s"}' "$VERSION" > "$RUNNER_TEMP/version.json"
+          npx tauri build ${{ matrix.args }} --config "$RUNNER_TEMP/version.json"
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          mkdir -p ../release
+          bundle=$(find src-tauri/target -type d -path '*release/bundle' | head -n 1)
+          echo "Bundles in $bundle:"; find "$bundle" -maxdepth 2 -type f
+          # Only this version's files (a cached target folder may hold older ones).
+          copy() { file=$(find "$bundle" -maxdepth 2 -type f -name "*${VERSION}*$1" | head -n 1); [ -n "$file" ] || { echo "::error::No $1 in $bundle"; exit 1; }; cp "$file" "../release/$2"; }
+          case "$RUNNER_OS" in
+            Windows)
+              copy '-setup.exe' OrbitMeet-Windows-x64-Setup.exe
+              copy '.msi' OrbitMeet-Windows-x64.msi ;;
+            macOS)
+              copy '.dmg' OrbitMeet-macOS-Universal.dmg ;;
+            Linux)
+              copy '.AppImage' OrbitMeet-Linux-x86_64.AppImage
+              copy '.deb' OrbitMeet-Linux-amd64.deb
+              copy '.rpm' OrbitMeet-Linux-x86_64.rpm ;;
+          esac
+          ls -la ../release
+          gh release upload "$TAG" ../release/* --clobber
+
+  android:
+    name: Android
+    needs: prepare
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+          key: android
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - run: npm ci
+
+      - name: Create the Android project
+        run: |
+          npx tauri android init --ci
+          node scripts/patch-android.mjs
+          npx tauri icon ../public/favicon.svg
+
+      - name: Build
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          printf '{"version":"%s"}' "$VERSION" > "$RUNNER_TEMP/version.json"
+          npx tauri android build --apk --target aarch64 --target armv7 --config "$RUNNER_TEMP/version.json"
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -n 1)
+          [ -n "$apk" ] || { echo "::error::No release APK was built."; find src-tauri/gen/android/app/build/outputs -type f; exit 1; }
+          echo "Signing $apk"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export STORE_PASS="$KEYSTORE_PASSWORD"; alias="${KEY_ALIAS:-orbitmeet}"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 isn't set, so this APK is signed with a one-off key. People will have to uninstall the old version before installing the next one."
+            export STORE_PASS="$(openssl rand -hex 16)"; alias=orbitmeet
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PASS" -keypass "$STORE_PASS" \
+              -alias "$alias" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Orbit Meet" >/dev/null
+          fi
+          "$tools/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          mkdir -p ../release
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:STORE_PASS --ks-key-alias "$alias" \
+            --out ../release/OrbitMeet-Android.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify ../release/OrbitMeet-Android.apk
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release upload "$TAG" ../release/OrbitMeet-Android.apk --clobber
+
+  publish:
+    name: Publish release
+    needs: [prepare, desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

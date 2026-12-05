@@ -404,13 +404,14 @@ export function PresentDialog({ open, onOpenChange, settings, onPresent }: Contr
 function DesktopPanel() {
   const [value, setValue] = useState<DesktopSettings | null>(null);
   const [version, setVersion] = useState("");
+  const [platform, setPlatform] = useState("windows");
   const [recording, setRecording] = useState<"mute" | "talk" | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
 
   useEffect(() => {
     void desktop.getSettings().then((settings) => { if (settings) setValue(settings); }).catch(() => setError("Couldn’t read the desktop settings."));
-    void desktop.appInfo().then((info) => { if (info) setVersion(info.version); }).catch(() => {});
+    void desktop.appInfo().then((info) => { if (info) { setVersion(info.version); setPlatform(info.platform); } }).catch(() => {});
   }, []);
 
   const save = useCallback(async (next: DesktopSettings, note: string) => {
@@ -431,7 +432,7 @@ function DesktopPanel() {
       if (event.key === "Escape") { setRecording(null); return; }
       const combo = comboFromEvent(event);
       if (!combo) return;
-      if (!hasModifier(combo)) { setError("Use Ctrl, Alt or Win in a global shortcut so it doesn’t block typing in other apps."); return; }
+      if (!hasModifier(combo)) { setError("Use Ctrl, Alt or Win/Cmd in a global shortcut so it doesn’t block typing in other apps."); return; }
       const accelerator = comboToAccelerator(combo);
       setRecording(null);
       void save(recording === "mute" ? { ...value, muteShortcut: accelerator } : { ...value, pushToTalkShortcut: accelerator }, "Shortcut saved.");
@@ -441,6 +442,11 @@ function DesktopPanel() {
   }, [recording, value, save]);
 
   if (!value) return <p className="od-inline-hint">{error || "Loading desktop settings…"}</p>;
+
+  // Use each system's own words: tray vs menu bar, "Start with Windows" vs "Open at login".
+  const mac = platform === "macos";
+  const system = mac ? "macOS" : platform === "linux" ? "Linux" : "Windows";
+  const trayPlace = mac ? "in the menu bar" : platform === "linux" ? "in the system tray" : "in the tray next to the clock";
 
   const keyButton = (kind: "mute" | "talk", accelerator: string | null, label: string) => <button type="button" className={`od-key-button ${recording === kind ? "od-recording" : ""}`} aria-label={`Change ${label}`} onClick={() => { setError(""); setSaved(""); setRecording(recording === kind ? null : kind); }}>
     {recording === kind ? <em>Press keys…</em> : accelerator ? formatAccelerator(accelerator).map((key) => <kbd key={key}>{key}</kbd>) : <em>Not set</em>}
@@ -454,10 +460,10 @@ function DesktopPanel() {
       <div className="od-shortcut-row"><span>Push to talk (hold)</span><span className="od-key-group">{keyButton("talk", value.pushToTalkShortcut, "push-to-talk shortcut")}{value.pushToTalkShortcut && <button type="button" className="od-link-button" onClick={() => void save({ ...value, pushToTalkShortcut: null }, "Push to talk turned off.")}>Turn off</button>}</span></div>
     </div>
     {!value.pushToTalkShortcut && <p className="od-inline-hint">Push to talk: stay muted and hold the keys to speak, like a walkie-talkie.</p>}
-    <Toggle icon={<PanelTop size={18} />} title="Keep running when closed" text="Closing the window keeps Orbit Meet in the tray next to the clock." checked={value.closeToTray} onChange={(closeToTray) => void save({ ...value, closeToTray }, "")} />
-    <Toggle icon={<Zap size={18} />} title="Start with Windows" text="Opens quietly in the tray when you sign in." checked={value.startWithSystem} onChange={(startWithSystem) => void save({ ...value, startWithSystem }, "")} />
-    <Toggle icon={<Bell size={18} />} title="Windows notifications" text="When someone joins, knocks, raises a hand or messages while Orbit Meet is in the background." checked={value.notifications} onChange={(notifications) => void save({ ...value, notifications }, "")} />
+    <Toggle icon={<PanelTop size={18} />} title="Keep running when closed" text={`Closing the window keeps Orbit Meet ${trayPlace}.`} checked={value.closeToTray} onChange={(closeToTray) => void save({ ...value, closeToTray }, "")} />
+    <Toggle icon={<Zap size={18} />} title={platform === "windows" ? "Start with Windows" : "Open at login"} text={`Opens quietly ${trayPlace} when you sign in.`} checked={value.startWithSystem} onChange={(startWithSystem) => void save({ ...value, startWithSystem }, "")} />
+    <Toggle icon={<Bell size={18} />} title={`${system} notifications`} text="When someone joins, knocks, raises a hand or messages while Orbit Meet is in the background." checked={value.notifications} onChange={(notifications) => void save({ ...value, notifications }, "")} />
     {error ? <p className="od-error" role="alert">{error}</p> : saved ? <p className="od-inline-hint" role="status">{saved}</p> : null}
-    {version && <p className="od-privacy-note"><ShieldCheck size={14} />Orbit Meet for Windows {version}</p>}
+    {version && <p className="od-privacy-note"><ShieldCheck size={14} />Orbit Meet for {system} {version}</p>}
   </>;
 }

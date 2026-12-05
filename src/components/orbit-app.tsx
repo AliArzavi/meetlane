@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, LoaderCircle, LockKeyhole, MessageSquareText,
-  Plus, Search, Settings2, Sparkles, TriangleAlert, Volume2, X,
+  ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Download, LoaderCircle, LockKeyhole, MessageSquareText, Plus, Search, Settings2, Sparkles, TriangleAlert, Volume2, X,
 } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
@@ -16,7 +15,7 @@ import {
 import { useVoiceRoom, type VoiceParticipant } from "@/hooks/use-voice-room";
 import { parseMeetingReference, readMeetingLink, roomIdSchema, type MeetingReference } from "@/lib/validation";
 import { playUiSound, setUiSoundsEnabled } from "@/lib/sounds";
-import { DESKTOP_EVENTS, desktop, isDesktopApp } from "@/lib/desktop";
+import { DESKTOP_EVENTS, desktop, isDesktopApp, isNativeApp } from "@/lib/desktop";
 import { LeftMeeting, MeetingLobby, MeetingPrejoin } from "./meeting-entry";
 import { ChatPanelBody } from "./chat-panel";
 import { AdmitCard, CallStage, ControlBar, InfoPanel, MeetingReadyCard, PeoplePanel, SidePanel, type CallPanel, type HostTools } from "./meeting-call";
@@ -84,6 +83,7 @@ export function OrbitApp() {
   const [trayOpen, setTrayOpen] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [desktopApp, setDesktopApp] = useState(false);
+  const [showGetApp, setShowGetApp] = useState(false);
   const [miniWindow, setMiniWindow] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -548,7 +548,11 @@ export function OrbitApp() {
   }
 
   // ── Desktop app (Tauri). Everything below is a no-op in a normal browser. ──
-  useEffect(() => { setDesktopApp(isDesktopApp()); }, []);
+  useEffect(() => {
+    setDesktopApp(isDesktopApp());
+    // "Get the app" is pointless inside an app or an installed web app.
+    setShowGetApp(!isNativeApp() && !window.matchMedia("(display-mode: standalone)").matches);
+  }, []);
   // The tray shows the call status; global shortcuts only act during a call.
   useEffect(() => {
     if (!desktopApp) return;
@@ -607,6 +611,7 @@ export function OrbitApp() {
       </div>
       <div className="meet-header-actions">
         {now && <span className="header-clock" suppressHydrationWarning>{clockLabel(now, true)}</span>}
+        {showGetApp && view === "home" && <a className="get-app-link" href="/download"><Download size={17} /><span>Get the app</span></a>}
         <Tip label="Keyboard shortcuts" side="bottom"><button className="icon-button" aria-label="Keyboard shortcuts" onClick={() => setDialog("help")}><CircleHelp size={21} /></button></Tip>
         {view === "prejoin" && <Tip label="Meeting chat" side="bottom"><button className={cn("icon-button", panel === "chat" && "is-active")} aria-label={panel === "chat" ? "Hide chat" : "Show chat"} onClick={() => togglePanel("chat")}><MessageSquareText size={21} /></button></Tip>}
         <Tip label="Settings" side="bottom"><button className="icon-button" aria-label="Open settings" onClick={() => openSettings()}><Settings2 size={21} /></button></Tip>

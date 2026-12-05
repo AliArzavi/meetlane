@@ -1,6 +1,7 @@
-# Orbit Meet for Windows
+# Orbit Meet apps (Windows, macOS, Linux, Android)
 
-A small native app (Tauri 2 + Rust) around the Orbit Meet web app.
+A small native app (Tauri 2 + Rust) around the Orbit Meet web app. iPhone and iPad use the
+installable web app (Safari → Share → Add to Home Screen); see [/download](https://voice-chat-khaki.vercel.app/download).
 
 The window shows the live site (`https://voice-chat-khaki.vercel.app`), so every
 Vercel deploy updates the desktop app's interface too. Rust adds what a browser can't:
@@ -13,10 +14,38 @@ Vercel deploy updates the desktop app's interface too. Rust adds what a browser 
 | **Windows notifications** | Someone joins, knocks to get in, raises a hand or messages while the app is in the background. |
 | **Mini window** | **More options (⋮) → Mini window**: a small always-on-top call window. |
 | **`orbitmeet://` links** | `orbitmeet://join/<room-id>` and `orbitmeet://invite/<code>` open the meeting in the app. |
-| **No permission pop-ups** | Mic, camera and notifications are allowed automatically, **only** for the Orbit Meet site. |
+| **No permission pop-ups** | Mic, camera, screen and notifications are allowed automatically, **only** for the Orbit Meet site (all platforms). |
 | **Links open in your browser** | Anything that isn’t Orbit Meet (e.g. links in chat) opens in the default browser. |
 | **Offline screen** | If there’s no internet it shows a clean “You’re offline” screen and reconnects by itself. |
 | **One instance** | Opening it again brings back the existing window. |
+
+Tray, global shortcuts, mini window, start at login and `orbitmeet://` links are computer-only;
+on Android the app is the meeting window plus the loading/offline screen and permission handling.
+
+## Releases
+
+`.github/workflows/release.yml` builds every platform on GitHub Actions and publishes a GitHub
+Release with fixed file names, so `releases/latest/download/<file>` always works:
+
+| File | Platform |
+|---|---|
+| `OrbitMeet-Windows-x64-Setup.exe`, `OrbitMeet-Windows-x64.msi` | Windows 10/11 |
+| `OrbitMeet-macOS-Universal.dmg` | macOS 11+ (Apple silicon + Intel), ad-hoc signed |
+| `OrbitMeet-Linux-x86_64.AppImage`, `OrbitMeet-Linux-amd64.deb`, `OrbitMeet-Linux-x86_64.rpm` | Linux x86-64 |
+| `OrbitMeet-Android.apk` | Android 8+ (arm64 + armv7) |
+
+Start a release from **Actions → Release apps → Run workflow** (version like `0.2.0`), or:
+
+```powershell
+git tag v0.2.0; git push origin v0.2.0
+```
+
+The website's `/download` page reads the latest release from the GitHub API. While the
+repository is private, the page shows “coming soon” for the native apps.
+
+**Android signing:** add the repository secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` so every release is signed with the same
+key. Without them each APK gets a one-off key, and people must uninstall before updating.
 
 ## Requirements (Windows)
 
@@ -66,16 +95,21 @@ cd src-tauri; cargo test
 ```
 desktop/
 ├── dist/index.html            Start page: loading + offline screen, then opens the site
+├── scripts/
+│   ├── make-installer-art.py  Draws the Windows installer images
+│   └── patch-android.mjs      Adds mic/camera permissions to the generated Android project
 └── src-tauri/
-    ├── tauri.conf.json        App name, installer, orbitmeet:// scheme
+    ├── tauri.conf.json        App name, installers for every platform, orbitmeet:// scheme
+    ├── tauri.android.conf.json    Android package name
+    ├── Info.plist, Entitlements.plist   macOS microphone/camera access
+    ├── installer/             Installer artwork
     ├── capabilities/remote.json   What the site may call (nothing else is exposed)
     └── src/
-        ├── lib.rs             Window, plugins, close-to-tray, navigation rules
+        ├── lib.rs             Window, plugins, permissions, close-to-tray, navigation rules
         ├── commands.rs        Commands the site calls (call state, notify, mini window, settings)
         ├── tray.rs            Tray icon and menu
         ├── shortcuts.rs       Global mute and push-to-talk
         ├── deep_link.rs       orbitmeet:// links
-        ├── media_permissions.rs   WebView2: auto-allow mic/camera for Orbit Meet only
         └── settings.rs        Desktop settings (saved in %APPDATA%\app.orbitmeet.desktop)
 ```
 
@@ -95,5 +129,8 @@ and the URLs in `capabilities/remote.json`.
   (it needs a signing key and a place to host releases, e.g. GitHub Releases).
 - **Code signing.** Unsigned installers show a Windows SmartScreen warning
   (“More info → Run anyway”). A code-signing certificate removes it.
-- **macOS / Linux.** The code is cross-platform, but screen sharing inside the macOS and
-  Linux system webviews is limited, so they need testing before release.
+- **iOS app.** An App Store / TestFlight build needs an Apple Developer account. Until then,
+  iPhone and iPad use the installable web app.
+- **Tested so far:** Windows (built and run). macOS, Linux and Android are built by CI but
+  haven’t been tried on real devices yet; screen sharing inside the macOS/Linux/Android
+  system webviews is more limited than in Chrome.
