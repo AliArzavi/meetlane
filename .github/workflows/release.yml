@@ -76,7 +76,7 @@ jobs:
             {"id":"macos","name":"macOS (universal)","os":"macos-latest","args":"--target universal-apple-darwin --bundles app,dmg","rust-targets":"aarch64-apple-darwin,x86_64-apple-darwin"},
             {"id":"linux","name":"Linux","os":"ubuntu-22.04","args":"--bundles appimage,deb,rpm","rust-targets":""}
           ]'
-          matrix=$(echo "$all" | jq -c --arg wanted "$wanted" '{include: [.[] | select($wanted | contains("," + .id + ","))]}')
+          matrix=$(echo "$all" | jq -c --arg wanted "$wanted" '{include: [.[] | select(.id as $id | $wanted | contains("," + $id + ","))]}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "desktop=$(echo "$matrix" | jq '.include | length > 0')" >> "$GITHUB_OUTPUT"
           case "$wanted" in *,android,*) echo "android=true" ;; *) echo "android=false" ;; esac >> "$GITHUB_OUTPUT"
