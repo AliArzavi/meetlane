@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orbit Meet</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #ffffff; --ink: #1f1f1f; --muted: #5f6368; --accent: #0b57d0; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #202124; --ink: #e8eaed; --muted: #9aa0a6; --accent: #8ab4f8; } }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 15px/1.5 "Google Sans", "Segoe UI", system-ui, sans-serif; user-select: none; }
+    main { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding: 24px; }
+    .logo { position: relative; width: 84px; height: 84px; }
+    .logo svg { position: relative; z-index: 1; width: 84px; height: 84px; filter: drop-shadow(0 10px 24px #0b57d040); }
+    .pulse { position: absolute; inset: 0; border-radius: 26px; border: 2px solid #4285f4; animation: ripple 2.2s cubic-bezier(.2,.8,.2,1) infinite; }
+    .pulse + .pulse { animation-delay: 1.1s; }
+    @keyframes ripple { from { transform: scale(.9); opacity: .6; } to { transform: scale(1.7); opacity: 0; } }
+    h1 { margin: 0; font-size: 22px; font-weight: 400; }
+    p { margin: 0; max-width: 320px; color: var(--muted); }
+    .bars { display: flex; gap: 4px; height: 18px; align-items: center; }
+    .bars i { width: 4px; height: 100%; border-radius: 2px; background: var(--accent); animation: wave 1s ease-in-out infinite; }
+    .bars i:nth-child(2) { animation-delay: -.15s; } .bars i:nth-child(3) { animation-delay: -.3s; } .bars i:nth-child(4) { animation-delay: -.45s; } .bars i:nth-child(5) { animation-delay: -.6s; }
+    @keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+    button { display: none; padding: 10px 22px; border: 0; border-radius: 20px; background: var(--accent); color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
+    @media (prefers-color-scheme: dark) { button { color: #202124; } }
+    .offline .bars, .offline .pulse { display: none; }
+    .offline button { display: inline-block; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main id="screen">
+    <div class="logo" aria-hidden="true">
+      <span class="pulse"></span><span class="pulse"></span>
+      <svg viewBox="0 0 40 40"><defs><linearGradient id="g" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#4285f4"/><stop offset=".55" stop-color="#1a73e8"/><stop offset="1" stop-color="#0b57d0"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#g)"/><rect x="9" y="17" width="3.2" height="6" rx="1.6" fill="#fff" opacity=".75"/><rect x="14.6" y="12.5" width="3.2" height="15" rx="1.6" fill="#fff"/><rect x="20.2" y="9" width="3.2" height="22" rx="1.6" fill="#fff"/><rect x="25.8" y="14" width="3.2" height="12" rx="1.6" fill="#fff"/><circle cx="32.4" cy="20" r="1.8" fill="#fbbc04"/></svg>
+    </div>
+    <h1 id="title">Starting Orbit Meet…</h1>
+    <p id="text">Connecting to your meetings.</p>
+    <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <button id="retry" type="button">Try again</button>
+  </main>
+  <script>
+    // The Rust side sets this before the page loads; it is the Orbit Meet address to open.
+    const target = window.__ORBIT_MEET_TARGET__ || "https://voice-chat-khaki.vercel.app/";
+    const screen = document.getElementById("screen");
+    const title = document.getElementById("title");
+    const text = document.getElementById("text");
+    let timer = 0;
+
+    async function reachable() {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      try {
+        // no-cors: we only need to know the site answers, not read the response.
+        await fetch(new URL("/api/version", target), { mode: "no-cors", cache: "no-store", signal: controller.signal });
+        return true;
+      } catch { return false; }
+      finally { clearTimeout(timeout); }
+    }
+
+    async function connect() {
+      clearTimeout(timer);
+      screen.classList.remove("offline");
+      title.textContent = "Starting Orbit Meet…";
+      text.textContent = "Connecting to your meetings.";
+      if (navigator.onLine !== false && await reachable()) {
+        location.replace(target);
+        return;
+      }
+      screen.classList.add("offline");
+      title.textContent = "You’re offline";
+      text.textContent = "Orbit Meet can’t reach the internet. It will reconnect on its own as soon as you’re back online.";
+      timer = setTimeout(connect, 5000);
+    }
+
+    document.getElementById("retry").addEventListener("click", connect);
+    window.addEventListener("online", connect);
+    connect();
+  </script>
+</body>
+</html>

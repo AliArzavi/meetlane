@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "orbit-meet-site",
+  "description": "What the Orbit Meet website may do inside the desktop app: report the call state, show notifications, use the mini window and desktop settings, and listen for tray/shortcut events. No file, shell or other system access.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://voice-chat-khaki.vercel.app/*", "http://localhost:3000/*"]
+  },
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-update-call-state",
+    "allow-notify",
+    "allow-set-mini-mode",
+    "allow-get-desktop-settings",
+    "allow-set-desktop-settings",
+    "allow-app-info",
+    "allow-focus-window"
+  ]
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-call-state"
+description = "Enables the update_call_state command without any pre-configured scope."
+commands.allow = ["update_call_state"]
+
+[[permission]]
+identifier = "deny-update-call-state"
+description = "Denies the update_call_state command without any pre-configured scope."
+commands.deny = ["update_call_state"]

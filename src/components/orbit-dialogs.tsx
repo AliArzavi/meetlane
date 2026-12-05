@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AppWindow, ArrowRight, AudioLines, Bell, Check, Command, PanelTop, RotateCcw, ChevronDown, Copy, FlipHorizontal2, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Sparkles, Video, VideoOff, Volume2 } from "lucide-react";
+import { AppWindow, ArrowRight, AudioLines, Bell, Check, Command, Keyboard, Laptop, PanelTop, RotateCcw, Zap, ChevronDown, Copy, FlipHorizontal2, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Sparkles, Video, VideoOff, Volume2 } from "lucide-react";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, type MeetingSettings, type NoiseMode, type NoiseStatus, type ScreenQuality, type ScreenSurface, type ShortcutAction, type VideoQuality } from "@/lib/settings";
 import { Dialog } from "./ui/dialog";
+import { comboToAccelerator, desktop, formatAccelerator, hasModifier, type DesktopSettings } from "@/lib/desktop";
 import "./orbit-dialogs.css";
 
 type ControlledDialog = { open: boolean; onOpenChange: (open: boolean) => void };
@@ -81,7 +82,7 @@ export function InviteDialog({ open, onOpenChange, inviteUrl, roomName, preview 
   </Dialog>;
 }
 
-export type SettingsTab = "audio" | "video" | "screen" | "shortcuts" | "general";
+export type SettingsTab = "audio" | "video" | "screen" | "shortcuts" | "desktop" | "general";
 
 const NOISE_OPTIONS: { value: NoiseMode; title: string; text: string }[] = [
   { value: "off", title: "Off", text: "Send your microphone as it is." },
@@ -123,7 +124,8 @@ function DeviceSelect({ id, icon, label, value, devices, fallback, disabled, onC
   </>;
 }
 
-export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCall, displayName, onDisplayNameChange, settings, onSettingsChange, noiseStatus }: ControlledDialog & {
+export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCall, displayName, onDisplayNameChange, settings, onSettingsChange, noiseStatus, desktopApp = false }: ControlledDialog & {
+  desktopApp?: boolean;
   initialTab?: SettingsTab;
   inCall: boolean;
   displayName: string;
@@ -293,6 +295,7 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
     { id: "video", label: "Video", icon: <Video size={18} /> },
     { id: "screen", label: "Screen share", icon: <MonitorUp size={18} /> },
     { id: "shortcuts", label: "Shortcuts", icon: <Command size={18} /> },
+    ...(desktopApp ? [{ id: "desktop" as const, label: "Desktop app", icon: <Laptop size={18} /> }] : []),
     { id: "general", label: "General", icon: <SlidersHorizontal size={18} /> },
   ];
 
@@ -341,6 +344,7 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
           <p className="od-inline-hint" role="status">{recording ? "Press the new key or combination. Esc cancels." : shortcutNote || "Click a shortcut to change it. Combinations like Ctrl+Shift+M work too."}</p>
           <button type="button" className="od-secondary od-reset" onClick={() => { onSettingsChange({ shortcuts: { ...DEFAULT_SHORTCUTS } }); setShortcutNote("Shortcuts reset to defaults."); }}><RotateCcw size={15} />Reset to defaults</button>
         </>}
+        {tab === "desktop" && desktopApp && <DesktopPanel />}
         {tab === "general" && <form className="od-form" onSubmit={(event) => { event.preventDefault(); if (name.trim().length < 2) { setError("Your name needs at least 2 characters."); return; } onDisplayNameChange(name.trim()); setSaved(true); setError(""); }}>
           <div className="od-profile-preview"><span className="od-profile-avatar">{(name.trim() || "You").slice(0, 2).toUpperCase()}</span><div><strong>{name.trim() || "Your name"}</strong><span>How you appear in meetings and chat</span></div></div>
           <label className="od-label" htmlFor="od-profile-name">Display name</label>
@@ -394,4 +398,66 @@ export function PresentDialog({ open, onOpenChange, settings, onPresent }: Contr
       <button type="button" className="od-primary" onClick={() => onPresent({ surface, quality, audio })}><MonitorUp size={18} />Present</button>
     </div>
   </Dialog>;
+}
+
+/** Settings that only exist in the desktop app: global shortcuts, tray and startup. */
+function DesktopPanel() {
+  const [value, setValue] = useState<DesktopSettings | null>(null);
+  const [version, setVersion] = useState("");
+  const [recording, setRecording] = useState<"mute" | "talk" | null>(null);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+
+  useEffect(() => {
+    void desktop.getSettings().then((settings) => { if (settings) setValue(settings); }).catch(() => setError("Couldn’t read the desktop settings."));
+    void desktop.appInfo().then((info) => { if (info) setVersion(info.version); }).catch(() => {});
+  }, []);
+
+  const save = useCallback(async (next: DesktopSettings, note: string) => {
+    setError("");
+    try {
+      const result = await desktop.setSettings(next);
+      if (result) setValue(result);
+      setSaved(note);
+    } catch (cause) { setError(typeof cause === "string" ? cause : errorText(cause)); }
+  }, []);
+
+  // Record a global shortcut: the next key press with Ctrl, Alt or Win.
+  useEffect(() => {
+    if (!recording || !value) return;
+    const capture = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") { setRecording(null); return; }
+      const combo = comboFromEvent(event);
+      if (!combo) return;
+      if (!hasModifier(combo)) { setError("Use Ctrl, Alt or Win in a global shortcut so it doesn’t block typing in other apps."); return; }
+      const accelerator = comboToAccelerator(combo);
+      setRecording(null);
+      void save(recording === "mute" ? { ...value, muteShortcut: accelerator } : { ...value, pushToTalkShortcut: accelerator }, "Shortcut saved.");
+    };
+    window.addEventListener("keydown", capture, true);
+    return () => window.removeEventListener("keydown", capture, true);
+  }, [recording, value, save]);
+
+  if (!value) return <p className="od-inline-hint">{error || "Loading desktop settings…"}</p>;
+
+  const keyButton = (kind: "mute" | "talk", accelerator: string | null, label: string) => <button type="button" className={`od-key-button ${recording === kind ? "od-recording" : ""}`} aria-label={`Change ${label}`} onClick={() => { setError(""); setSaved(""); setRecording(recording === kind ? null : kind); }}>
+    {recording === kind ? <em>Press keys…</em> : accelerator ? formatAccelerator(accelerator).map((key) => <kbd key={key}>{key}</kbd>) : <em>Not set</em>}
+  </button>;
+
+  return <>
+    <h3 className="od-section-title od-first"><Keyboard size={16} />Shortcuts that work everywhere</h3>
+    <p className="od-inline-hint">These work even when Orbit Meet is in the background, for example while you’re in a game.</p>
+    <div className="od-shortcut-list">
+      <div className="od-shortcut-row"><span>Mute or unmute</span>{keyButton("mute", value.muteShortcut, "mute shortcut")}</div>
+      <div className="od-shortcut-row"><span>Push to talk (hold)</span><span className="od-key-group">{keyButton("talk", value.pushToTalkShortcut, "push-to-talk shortcut")}{value.pushToTalkShortcut && <button type="button" className="od-link-button" onClick={() => void save({ ...value, pushToTalkShortcut: null }, "Push to talk turned off.")}>Turn off</button>}</span></div>
+    </div>
+    {!value.pushToTalkShortcut && <p className="od-inline-hint">Push to talk: stay muted and hold the keys to speak, like a walkie-talkie.</p>}
+    <Toggle icon={<PanelTop size={18} />} title="Keep running when closed" text="Closing the window keeps Orbit Meet in the tray next to the clock." checked={value.closeToTray} onChange={(closeToTray) => void save({ ...value, closeToTray }, "")} />
+    <Toggle icon={<Zap size={18} />} title="Start with Windows" text="Opens quietly in the tray when you sign in." checked={value.startWithSystem} onChange={(startWithSystem) => void save({ ...value, startWithSystem }, "")} />
+    <Toggle icon={<Bell size={18} />} title="Windows notifications" text="When someone joins, knocks, raises a hand or messages while Orbit Meet is in the background." checked={value.notifications} onChange={(notifications) => void save({ ...value, notifications }, "")} />
+    {error ? <p className="od-error" role="alert">{error}</p> : saved ? <p className="od-inline-hint" role="status">{saved}</p> : null}
+    {version && <p className="od-privacy-note"><ShieldCheck size={14} />Orbit Meet for Windows {version}</p>}
+  </>;
 }

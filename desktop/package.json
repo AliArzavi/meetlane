@@ -1,0 +1,15 @@
+{
+  "name": "orbit-meet-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Orbit Meet for Windows: a Tauri 2 shell around the Orbit Meet web app with native tray, global shortcuts, notifications and deep links.",
+  "scripts": {
+    "dev": "tauri dev",
+    "dev:local": "tauri dev -- -- --url=http://localhost:3000",
+    "build": "tauri build",
+    "icons": "tauri icon ../public/favicon.svg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

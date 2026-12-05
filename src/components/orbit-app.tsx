@@ -16,6 +16,7 @@ import {
 import { useVoiceRoom, type VoiceParticipant } from "@/hooks/use-voice-room";
 import { parseMeetingReference, readMeetingLink, roomIdSchema, type MeetingReference } from "@/lib/validation";
 import { playUiSound, setUiSoundsEnabled } from "@/lib/sounds";
+import { DESKTOP_EVENTS, desktop, isDesktopApp } from "@/lib/desktop";
 import { LeftMeeting, MeetingLobby, MeetingPrejoin } from "./meeting-entry";
 import { ChatPanelBody } from "./chat-panel";
 import { AdmitCard, CallStage, ControlBar, InfoPanel, MeetingReadyCard, PeoplePanel, SidePanel, type CallPanel, type HostTools } from "./meeting-call";
@@ -82,6 +83,8 @@ export function OrbitApp() {
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [trayOpen, setTrayOpen] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [desktopApp, setDesktopApp] = useState(false);
+  const [miniWindow, setMiniWindow] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -243,6 +246,7 @@ export function OrbitApp() {
     setLeft(true);
     setPanel(null);
     notify(voice.removedByHost ? "The host removed you from the call." : "You were disconnected from the call.", "error");
+    void desktop.notify("Orbit Meet", voice.removedByHost ? "The host removed you from the call." : "You were disconnected from the call.");
   }, [connected, notify, voice.removedByHost]);
 
   // Join / leave / hand-raise notices with sounds, like a real meeting room.
@@ -258,10 +262,10 @@ export function OrbitApp() {
     const hands = [...current.values()].filter((person) => !person.isLocal && person.handRaised && !previous.get(person.id)?.handRaised);
     const renamed = [...current.values()].filter((person) => !person.isLocal && previous.has(person.id) && previous.get(person.id)!.name !== person.name);
     if (renamed.length) notify(`${previous.get(renamed[0].id)!.name} is now ${renamed[0].name}`, "info");
-    if (hands.length) { playUiSound("hand"); notify(`${hands.map((person) => person.name).join(", ")} raised a hand`, "info"); }
-    else if (joined.length) { playUiSound("personJoined"); notify(joined.length === 1 ? `${joined[0].name} joined` : `${joined.length} people joined`, "info"); }
+    if (hands.length) { playUiSound("hand"); notify(`${hands.map((person) => person.name).join(", ")} raised a hand`, "info"); void desktop.notify(`✋ ${hands.map((person) => person.name).join(", ")} raised a hand`, activeRoom.name); }
+    else if (joined.length) { playUiSound("personJoined"); notify(joined.length === 1 ? `${joined[0].name} joined` : `${joined.length} people joined`, "info"); void desktop.notify(joined.length === 1 ? `${joined[0].name} joined` : `${joined.length} people joined`, activeRoom.name); }
     else if (leftPeople.length) { playUiSound("personLeft"); notify(leftPeople.length === 1 ? `${leftPeople[0].name} left the meeting` : `${leftPeople.length} people left`, "info"); }
-  }, [connected, voice.participants, notify]);
+  }, [connected, voice.participants, notify, activeRoom.name]);
 
   // Sounds for remote reactions and someone else starting to present.
   const lastReaction = useRef<string | null>(null);
@@ -293,6 +297,7 @@ export function OrbitApp() {
     if (mine || !recent || !connected) return;
     playUiSound("message");
     if (panel !== "chat") notify(`${latest.author}: ${latest.body.slice(0, 120)}`, "info");
+    void desktop.notify(latest.author, latest.body);
   }, [messages, connected, panel, userId, notify]);
 
   const runVoice = useCallback(async (action: () => Promise<void>) => { try { await action(); } catch (error) { notify(errorText(error), "error"); } }, [notify]);
@@ -367,10 +372,13 @@ export function OrbitApp() {
     return subscribeJoinRequests(activeRoom.id, (requests) => {
       const fresh = requests.filter((request) => !knownRequests.current.has(request.userId));
       knownRequests.current = new Set(requests.map((request) => request.userId));
-      if (fresh.length) playUiSound("knock");
+      if (fresh.length) {
+        playUiSound("knock");
+        void desktop.notify("Someone wants to join", `${fresh.map((request) => request.name).join(", ")} is asking to join ${activeRoom.name}`, true);
+      }
       setJoinRequests(requests);
     });
-  }, [activeRoom.id, connected, isHost]);
+  }, [activeRoom.id, activeRoom.name, connected, isHost]);
 
   const admit = useCallback((userIds: string[], approve: boolean) => {
     setJoinRequests((current) => current.filter((request) => !userIds.includes(request.userId)));
@@ -539,6 +547,44 @@ export function OrbitApp() {
     setLeft(true);
   }
 
+  // ── Desktop app (Tauri). Everything below is a no-op in a normal browser. ──
+  useEffect(() => { setDesktopApp(isDesktopApp()); }, []);
+  // The tray shows the call status; global shortcuts only act during a call.
+  useEffect(() => {
+    if (!desktopApp) return;
+    void desktop.updateCallState({ inCall: connected, muted: !voice.microphoneEnabled, meeting: connected ? activeRoom.name : null, participants: voice.participants.length });
+  }, [desktopApp, connected, voice.microphoneEnabled, activeRoom.name, voice.participants.length]);
+  useEffect(() => { if (!connected && miniWindow) { setMiniWindow(false); void desktop.setMiniMode(false).catch(() => {}); } }, [connected, miniWindow]);
+  const latest = useRef({ toggleMic, leave, microphoneEnabled: voice.microphoneEnabled, setMicrophone: voice.toggleMicrophone });
+  latest.current = { toggleMic, leave, microphoneEnabled: voice.microphoneEnabled, setMicrophone: voice.toggleMicrophone };
+  const pushToTalkRef = useRef(false);
+  useEffect(() => {
+    if (!desktopApp) return;
+    const stops = [
+      desktop.listen(DESKTOP_EVENTS.toggleMute, () => latest.current.toggleMic()),
+      desktop.listen(DESKTOP_EVENTS.leave, () => { void latest.current.leave(); }),
+      // Hold to talk: unmute while the keys are down, mute again when released.
+      desktop.listen<boolean>(DESKTOP_EVENTS.pushToTalk, (pressed) => {
+        if (pressed && !latest.current.microphoneEnabled && !pushToTalkRef.current) {
+          pushToTalkRef.current = true;
+          void latest.current.setMicrophone().then(() => playUiSound("unmute")).catch(() => { pushToTalkRef.current = false; });
+        } else if (!pressed && pushToTalkRef.current) {
+          pushToTalkRef.current = false;
+          void latest.current.setMicrophone().then(() => playUiSound("mute")).catch(() => {});
+        }
+      }),
+      // An orbitmeet:// link arrived during a call.
+      desktop.listen<{ url: string }>(DESKTOP_EVENTS.openMeeting, ({ url }) => {
+        if (window.confirm("Leave this call and open the other meeting?")) window.location.href = url;
+      }),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [desktopApp]);
+  const toggleMiniWindow = useCallback(() => {
+    const next = !miniWindow;
+    void desktop.setMiniMode(next).then(() => setMiniWindow(next)).catch((error: unknown) => notify(errorText(error), "error"));
+  }, [miniWindow, notify]);
+
   const filteredRooms = rooms.filter((r) => `${r.name} ${r.description}`.toLowerCase().includes(search.toLowerCase()));
   const filteredMessages = messages.filter((m) => search.trim() && `${m.author} ${m.body}`.toLowerCase().includes(search.toLowerCase()));
   const unread = useMemo(() => panel === "chat" || !chatSeenAt ? 0 : messages.filter((m) => m.createdAt > chatSeenAt && !sentIds.current.has(m.id) && m.userId !== userId).length, [messages, chatSeenAt, panel, userId]);
@@ -584,7 +630,8 @@ export function OrbitApp() {
     </main>
     {connected && <ControlBar clock={meetingClock} meetingName={activeRoom.name} microphoneEnabled={voice.microphoneEnabled} cameraEnabled={voice.cameraEnabled} deafened={voice.deafened} audioBlocked={voice.audioBlocked} screenSharing={voice.screenSharing} handRaised={voice.handRaised} panel={panel} unread={unread} participantCount={voice.participants.length} savedCount={saved.length} waitingCount={isHost ? joinRequests.length : 0}
       trayOpen={trayOpen} onTray={() => setTrayOpen((open) => !open)} hints={settings.shortcutsEnabled ? Object.fromEntries(SHORTCUT_ACTIONS.map(({ action }) => [action, formatCombo(settings.shortcuts[action]).join("+")])) : {}}
-      onMic={toggleMic} onCamera={toggleCamera} onVideoSettings={() => openSettings("video")} onAudioSettings={() => openSettings("audio")} onSound={toggleSound} onPresent={togglePresent} onHand={toggleHand} onReaction={voice.sendReaction} onLeave={() => void leave()} onPanel={togglePanel} onSettings={() => openSettings()} onHelp={() => setDialog("help")} onSaved={() => setDialog("saved")} />}
+      onMic={toggleMic} onCamera={toggleCamera} onVideoSettings={() => openSettings("video")} onAudioSettings={() => openSettings("audio")} onSound={toggleSound} onPresent={togglePresent} onHand={toggleHand} onReaction={voice.sendReaction} onLeave={() => void leave()} onPanel={togglePanel} onSettings={() => openSettings()} onHelp={() => setDialog("help")} onSaved={() => setDialog("saved")}
+      miniWindow={desktopApp ? miniWindow : undefined} onMiniWindow={toggleMiniWindow} />}
     <CreateRoomDialog open={dialog === "create"} onOpenChange={(open) => !open && setDialog(null)} onCreate={handleCreate} />
     <InviteDialog open={dialog === "invite" && Boolean(activeRoom.id)} onOpenChange={(open) => !open && setDialog(null)} inviteUrl={inviteUrl} roomName={activeRoom.name} preview={preview} />
     <SettingsDialog open={dialog === "settings"} onOpenChange={(open) => !open && setDialog(null)} initialTab={settingsTab} inCall={connected} displayName={displayName} onDisplayNameChange={(name) => {
@@ -592,7 +639,7 @@ export function OrbitApp() {
         if (connected) void voice.setDisplayName(name);
         if (!preview) void ensureSession(name).catch(() => {});
       }}
-      settings={settings} onSettingsChange={updateSettings} noiseStatus={voice.noiseStatus} />
+      settings={settings} onSettingsChange={updateSettings} noiseStatus={voice.noiseStatus} desktopApp={desktopApp} />
     <PresentDialog open={dialog === "present" && connected} onOpenChange={(open) => !open && setDialog(null)} settings={settings} onPresent={(choice) => {
       setDialog(null);
       setSettings((current) => ({ ...current, screenSurface: choice.surface, screenQuality: choice.quality, screenAudio: choice.audio }));

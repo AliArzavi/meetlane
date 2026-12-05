@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Orbit Meet",
+  "version": "0.1.0",
+  "identifier": "app.orbitmeet.desktop",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "publisher": "Orbit Meet",
+    "copyright": "Orbit Meet",
+    "category": "SocialNetworking",
+    "shortDescription": "Crystal-clear voice meetings",
+    "longDescription": "Orbit Meet for Windows: voice and video meetings, screen sharing and chat, with system-wide mute, push-to-talk and a tray icon.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["orbitmeet"]
+      }
+    }
+  }
+}

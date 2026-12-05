@@ -31,3 +31,15 @@ test("moderation requests only accept known actions on a real user id", () => {
   assert.equal(moderationRequestSchema.safeParse({ roomId, identity: "not-a-user", action: "remove" }).success, false);
   assert.equal(livekitHttpUrl("wss://demo.livekit.cloud"), "https://demo.livekit.cloud");
 });
+
+test("desktop global shortcuts convert to Tauri's format and need a real modifier", async () => {
+  const { comboToAccelerator, formatAccelerator, hasModifier } = await import("../src/lib/desktop");
+  assert.equal(comboToAccelerator("ctrl+shift+m"), "Control+Shift+KeyM");
+  assert.equal(comboToAccelerator("alt+space"), "Alt+Space");
+  assert.equal(comboToAccelerator("ctrl+alt+5"), "Control+Alt+Digit5");
+  assert.equal(comboToAccelerator("meta+f9"), "Super+F9");
+  assert.deepEqual(formatAccelerator("Control+Shift+KeyM"), ["Ctrl", "Shift", "M"]);
+  assert.equal(hasModifier("ctrl+m"), true);
+  assert.equal(hasModifier("shift+m"), false);
+  assert.equal(hasModifier("m"), false);
+});

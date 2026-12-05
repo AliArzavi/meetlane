@@ -17,3 +17,6 @@ outputs/
 *.tsbuildinfo
 *.log
 .DS_Store
+
+# The Windows desktop app is built separately (see desktop/README.md).
+desktop/

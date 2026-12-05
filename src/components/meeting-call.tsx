@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
 import {
   Check, ChevronUp, CircleHelp, Copy, Hand, Headphones, HeadphoneOff, Info, Keyboard, Link2, LockKeyhole,
   Maximize2, MessageSquareText, Mic, MicOff, Minimize2, Monitor, MonitorUp, MoreVertical, PhoneOff, Pin, PinOff,
-  Bookmark, Crown, DoorOpen, LoaderCircle, Settings2, ShieldCheck, SignalLow, Smile, UserMinus, UserPlus, Users, Video, VideoOff, Volume2, X,
+  Bookmark, Crown, PictureInPicture2, DoorOpen, LoaderCircle, Settings2, ShieldCheck, SignalLow, Smile, UserMinus, UserPlus, Users, Video, VideoOff, Volume2, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { JoinRequest, OrbitRoom } from "@/lib/backend";
@@ -134,6 +134,8 @@ export function ControlBar(props: {
   trayOpen: boolean; onTray: () => void; hints: Partial<Record<ShortcutAction, string>>;
   onMic: () => void; onCamera: () => void; onVideoSettings: () => void; onAudioSettings: () => void; onSound: () => void; onPresent: () => void; onHand: () => void; onReaction: (emoji: string) => void;
   onLeave: () => void; onPanel: (panel: CallPanel) => void; onSettings: () => void; onHelp: () => void; onSaved: () => void;
+  /** Desktop app only: the small always-on-top window. Undefined in the browser. */
+  miniWindow?: boolean; onMiniWindow?: () => void;
 }) {
   const { trayOpen, hints } = props;
   const tip = (label: string, action: ShortcutAction) => hints[action] ? `${label} (${hints[action]})` : label;
@@ -180,6 +182,7 @@ export function ControlBar(props: {
           <button role="menuitem" className="mobile-only" onClick={menu(() => props.onPanel("chat"))}><MessageSquareText size={19} />In-call messages{props.unread > 0 && <span className="menu-badge">{props.unread}</span>}</button>
           <button role="menuitem" className="mobile-only" onClick={menu(() => props.onPanel("info"))}><Info size={19} />Meeting details</button>
           <button role="menuitem" onClick={menu(() => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); else void document.documentElement.requestFullscreen?.().catch(() => {}); })}>{fullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}{fullscreen ? "Exit full screen" : "Full screen"}</button>
+          {props.miniWindow !== undefined && props.onMiniWindow && <button role="menuitem" onClick={menu(props.onMiniWindow)}><PictureInPicture2 size={19} />{props.miniWindow ? "Back to full window" : "Mini window (always on top)"}</button>}
           <button role="menuitem" onClick={menu(props.onSaved)}><Bookmark size={19} />Saved messages{props.savedCount > 0 && <span className="menu-badge">{props.savedCount}</span>}</button>
           <span className="menu-divider" />
           <button role="menuitem" onClick={menu(props.onSettings)}><Settings2 size={19} />Settings</button>
