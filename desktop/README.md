@@ -1,9 +1,9 @@
 # Meetlane apps (Windows, macOS, Linux, Android)
 
 A small native app (Tauri 2 + Rust) around the Meetlane web app. iPhone and iPad use the
-installable web app (Safari → Share → Add to Home Screen); see [/download](https://voice-chat-khaki.vercel.app/download).
+installable web app (Safari → Share → Add to Home Screen); see [/download](https://meetlane-app.vercel.app/download).
 
-The window shows the live site (`https://voice-chat-khaki.vercel.app`), so every
+The window shows the live site (`https://meetlane-app.vercel.app`), so every
 Vercel deploy updates the desktop app's interface too. Rust adds what a browser can't:
 
 | Feature | How it works |
@@ -118,7 +118,7 @@ browser every call there does nothing, so the web version is unchanged.
 
 **Security:** the Meetlane site gets only the seven commands in
 `capabilities/remote.json` plus event listening — no file system, shell or other access.
-Only `https://voice-chat-khaki.vercel.app` (and `http://localhost:3000` for development)
+Only `https://meetlane-app.vercel.app` (and `http://localhost:3000` for development)
 can use them. If you move the site to another domain, update `DEFAULT_URL` in `src/lib.rs`
 and the URLs in `capabilities/remote.json`.
 

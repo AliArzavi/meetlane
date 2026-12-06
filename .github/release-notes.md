@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://voice-chat-khaki.vercel.app/icons/icon-192.png" width="80" height="80" alt="Meetlane" />
+  <img src="https://meetlane-app.vercel.app/icons/icon-192.png" width="80" height="80" alt="Meetlane" />
 </p>
 
 <h1 align="center">Meetlane __VERSION__</h1>
@@ -23,8 +23,8 @@
 | **macOS** 11 or later | [Universal app (.dmg)](__BASE__/Meetlane-macOS-Universal.dmg) | Apple silicon and Intel |
 | **Linux** x86-64 | [AppImage](__BASE__/Meetlane-Linux-x86_64.AppImage), [.deb](__BASE__/Meetlane-Linux-amd64.deb), [.rpm](__BASE__/Meetlane-Linux-x86_64.rpm) | Ubuntu, Debian, Fedora and more |
 | **Android** 8 or later | [APK](__BASE__/Meetlane-Android.apk) | Allow “install unknown apps” when asked |
-| **iPhone and iPad** | [Add to Home Screen from Safari](https://voice-chat-khaki.vercel.app/download#get-ios) | No App Store needed |
-| **Web** | [voice-chat-khaki.vercel.app](https://voice-chat-khaki.vercel.app) | Any modern browser |
+| **iPhone and iPad** | [Add to Home Screen from Safari](https://meetlane-app.vercel.app/download#get-ios) | No App Store needed |
+| **Web** | [meetlane-app.vercel.app](https://meetlane-app.vercel.app) | Any modern browser |
 
 ## First launch
 

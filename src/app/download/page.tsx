@@ -10,6 +10,7 @@ const DESCRIPTION = "Get Meetlane for your computer and phone: video meetings wi
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
+  alternates: { canonical: "/download" },
   openGraph: { type: "website", siteName: "Meetlane", url: "/download", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE] },
 };

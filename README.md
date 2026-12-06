@@ -8,7 +8,7 @@
 
 Start a meeting in one click, share the link, and talk. Clear voice, sharp video and screen sharing, in your browser or the Meetlane app.
 
-[**Open Meetlane**](https://voice-chat-khaki.vercel.app) · [**Download the app**](https://voice-chat-khaki.vercel.app/download)
+[**Open Meetlane**](https://meetlane-app.vercel.app) · [**Download the app**](https://meetlane-app.vercel.app/download)
 
 <br />
 
@@ -49,7 +49,7 @@ Meetlane runs in any modern browser. The apps add what a browser can't:
 | **macOS** | Universal `.dmg` for Apple silicon and Intel |
 | **Linux** | `.AppImage`, `.deb` and `.rpm` |
 | **Android** | `.apk` |
-| **Web** | Nothing to install: [voice-chat-khaki.vercel.app](https://voice-chat-khaki.vercel.app) |
+| **Web** | Nothing to install: [meetlane-app.vercel.app](https://meetlane-app.vercel.app) |
 
 **On your computer, the app also gives you:**
 
@@ -60,7 +60,7 @@ Meetlane runs in any modern browser. The apps add what a browser can't:
 - **Notifications** when someone joins, knocks, raises a hand or sends a message while Meetlane is in the background.
 - **Meeting links open in the app**, and it can start with your computer if you like.
 
-Get them from the [download page](https://voice-chat-khaki.vercel.app/download) or the latest release on this repository.
+Get them from the [download page](https://meetlane-app.vercel.app/download) or the latest release on this repository.
 
 ## Privacy
 

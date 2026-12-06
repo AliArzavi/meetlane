@@ -25,7 +25,7 @@ use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
 /// The Meetlane site the app opens. Override with `--url=` or ORBIT_MEET_URL for local testing.
-pub const DEFAULT_URL: &str = "https://voice-chat-khaki.vercel.app";
+pub const DEFAULT_URL: &str = "https://meetlane-app.vercel.app";
 pub const MAIN_WINDOW: &str = "main";
 /// The small loading window shown while Meetlane starts (like Discord's).
 #[cfg(desktop)]
@@ -405,22 +405,22 @@ mod tests {
     #[test]
     fn only_orbit_meet_pages_stay_in_the_app() {
         let base = Url::parse(DEFAULT_URL).unwrap();
-        assert!(keep_in_app(&base, &Url::parse("https://voice-chat-khaki.vercel.app/?room=x").unwrap()));
+        assert!(keep_in_app(&base, &Url::parse("https://meetlane-app.vercel.app/?room=x").unwrap()));
         assert!(keep_in_app(&base, &Url::parse("http://tauri.localhost/index.html").unwrap()));
         assert!(!keep_in_app(&base, &Url::parse("https://example.com/deck").unwrap()));
-        assert!(!keep_in_app(&base, &Url::parse("https://voice-chat-khaki.vercel.app.evil.com/").unwrap()));
+        assert!(!keep_in_app(&base, &Url::parse("https://meetlane-app.vercel.app.evil.com/").unwrap()));
     }
 
     #[test]
     fn base_url_accepts_only_web_addresses() {
         assert_eq!(base_url(&["app".into(), "--url=http://localhost:3000".into()]).as_str(), "http://localhost:3000/");
-        assert_eq!(base_url(&["app".into(), "--url=file:///c:/x".into()]).as_str(), "https://voice-chat-khaki.vercel.app/");
+        assert_eq!(base_url(&["app".into(), "--url=file:///c:/x".into()]).as_str(), "https://meetlane-app.vercel.app/");
     }
 
     #[test]
     fn media_is_allowed_only_for_orbit_meet() {
         let base = Url::parse(DEFAULT_URL).unwrap();
-        let ours = Url::parse("https://voice-chat-khaki.vercel.app/?room=x").unwrap();
+        let ours = Url::parse("https://meetlane-app.vercel.app/?room=x").unwrap();
         let other = Url::parse("https://example.com/").unwrap();
         let allowed = |page: Option<&Url>, kind| matches!(permission_for(&base, page, &kind), PermissionResponse::Allow);
         assert!(allowed(Some(&ours), PermissionKind::Microphone));

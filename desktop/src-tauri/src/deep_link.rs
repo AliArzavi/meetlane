@@ -65,13 +65,13 @@ mod tests {
 
     #[test]
     fn builds_meeting_urls_from_links() {
-        let base = Url::parse("https://voice-chat-khaki.vercel.app").unwrap();
+        let base = Url::parse("https://meetlane-app.vercel.app").unwrap();
         let id = "24c9c1ea-15b7-4a8b-ba2d-ffe2b1aa7349";
-        assert_eq!(meeting_url(&base, &format!("orbitmeet://join/{id}")).unwrap().as_str(), format!("https://voice-chat-khaki.vercel.app/?room={id}"));
-        assert_eq!(meeting_url(&base, &format!("orbitmeet://invite/{id}/")).unwrap().as_str(), format!("https://voice-chat-khaki.vercel.app/?invite={id}"));
+        assert_eq!(meeting_url(&base, &format!("orbitmeet://join/{id}")).unwrap().as_str(), format!("https://meetlane-app.vercel.app/?room={id}"));
+        assert_eq!(meeting_url(&base, &format!("orbitmeet://invite/{id}/")).unwrap().as_str(), format!("https://meetlane-app.vercel.app/?invite={id}"));
         assert!(meeting_url(&base, "orbitmeet://join/not-a-room").is_none());
         assert!(meeting_url(&base, &format!("https://evil.example/join/{id}")).is_none());
         assert!(meeting_url(&base, &format!("orbitmeet://delete/{id}")).is_none());
-        assert_eq!(meeting_url(&base, &format!("meetlane://join/{id}")).unwrap().as_str(), format!("https://voice-chat-khaki.vercel.app/?room={id}"));
+        assert_eq!(meeting_url(&base, &format!("meetlane://join/{id}")).unwrap().as_str(), format!("https://meetlane-app.vercel.app/?room={id}"));
     }
 }

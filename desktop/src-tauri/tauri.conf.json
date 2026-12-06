@@ -44,7 +44,7 @@
         "dialogImagePath": "installer/wix-dialog.bmp"
       }
     },
-    "homepage": "https://voice-chat-khaki.vercel.app",
+    "homepage": "https://meetlane-app.vercel.app",
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-",

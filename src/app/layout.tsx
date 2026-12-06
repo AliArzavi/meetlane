@@ -14,6 +14,7 @@ const DESCRIPTION = "Start a video meeting in one click. HD voice and video, scr
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  alternates: { canonical: "/" },
   title: TITLE,
   description: DESCRIPTION,
   openGraph: { type: "website", siteName: "Meetlane", url: "/", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE] },
