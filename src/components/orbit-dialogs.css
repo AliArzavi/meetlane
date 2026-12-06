@@ -248,3 +248,9 @@
 @keyframes md-palette-out { to { opacity: 0; transform: translate(-50%, 4px) scale(.99); } }
 .md-dialog:focus { outline: none; }
 .md-settings-layout, .md-nav, .md-panel { min-width: 0; }
+/* Listen to the interface sounds */
+.md-sound-samples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.md-sample { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: 15px; color: var(--navy); font-size: 12.5px; font-weight: 600; transition: border-color .15s, background-color .15s, transform .12s var(--ease); }
+.md-sample svg { color: var(--brand); }
+.md-sample:hover { border-color: var(--brand); background: #F5F6FF; }
+.md-sample:active { transform: scale(.95); }

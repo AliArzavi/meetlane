@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AppWindow, Check, Command, Keyboard, Laptop, PanelTop, RotateCcw, ChevronDown, Copy, Headphones, Info, Link2, LoaderCircle, LockKeyhole, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Video, VideoOff } from "lucide-react";
+import { AppWindow, Check, Command, Keyboard, Laptop, PanelTop, RotateCcw, ChevronDown, Copy, Headphones, Info, Link2, LoaderCircle, LockKeyhole, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Video, VideoOff, Volume2 } from "lucide-react";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, type MeetingSettings, type NoiseMode, type NoiseStatus, type ScreenQuality, type ScreenSurface, type ShortcutAction, type VideoQuality } from "@/lib/settings";
 import { Dialog, DialogClose } from "./ui/dialog";
+import { playUiSound, type UiSound } from "@/lib/sounds";
 import { comboToAccelerator, desktop, formatAccelerator, hasModifier, type DesktopSettings } from "@/lib/desktop";
 import "./orbit-dialogs.css";
 
@@ -102,6 +103,20 @@ export function InviteDialog({ open, onOpenChange, inviteUrl, roomName, preview 
 }
 
 export type SettingsTab = "audio" | "video" | "screen" | "shortcuts" | "desktop" | "general";
+
+/** Sounds you can listen to in Settings → General. */
+const SOUND_SAMPLES: { sound: UiSound; label: string }[] = [
+  { sound: "join", label: "Join" },
+  { sound: "leave", label: "Leave" },
+  { sound: "unmute", label: "Mic on" },
+  { sound: "mute", label: "Mic off" },
+  { sound: "personJoined", label: "Someone joins" },
+  { sound: "knock", label: "Asks to join" },
+  { sound: "message", label: "Message" },
+  { sound: "hand", label: "Raised hand" },
+  { sound: "presentStart", label: "Presenting" },
+  { sound: "reaction", label: "Reaction" },
+];
 
 const NOISE_OPTIONS: { value: NoiseMode; title: string; text: string }[] = [
   { value: "off", title: "Off", text: "Send your microphone as it is." },
@@ -402,6 +417,9 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
             </div>
           </Section>
           <div className="md-rows"><Toggle title="Sound effects" text="Join, leave, mute, hands, reactions and messages." checked={settings.sounds} onChange={(sounds) => onSettingsChange({ sounds })} /></div>
+          <div className="md-sound-samples" role="group" aria-label="Listen to the sounds">
+            {SOUND_SAMPLES.map(({ sound, label }) => <button key={sound} type="button" className="md-sample" onClick={() => playUiSound(sound, true)}><Volume2 size={14} />{label}</button>)}
+          </div>
           <p className="md-hint md-with-icon"><ShieldCheck size={14} />Settings are saved in this browser. Nothing is recorded.</p>
         </form>}
         {error ? <p className="md-error" role="alert">{error}</p> : null}
