@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans } from "next/font/google";
 import { AppInstall } from "@/components/app-install";
+import { DesktopTitleBar } from "@/components/desktop-title-bar";
 import { SHARE_IMAGE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 import "./meetlane.css";
@@ -28,5 +29,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" className={sans.variable}><body>{children}<AppInstall /></body></html>;
+  return <html lang="en" className={sans.variable}><body><DesktopTitleBar />{children}<AppInstall /></body></html>;
 }

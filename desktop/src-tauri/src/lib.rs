@@ -27,6 +27,15 @@ use url::Url;
 /// The Meetlane site the app opens. Override with `--url=` or ORBIT_MEET_URL for local testing.
 pub const DEFAULT_URL: &str = "https://voice-chat-khaki.vercel.app";
 pub const MAIN_WINDOW: &str = "main";
+/// The small loading window shown while Meetlane starts (like Discord's).
+#[cfg(desktop)]
+const SPLASH_WINDOW: &str = "splash";
+/// The splash stays at least this long, so it never just flickers.
+#[cfg(desktop)]
+const SPLASH_MIN: std::time::Duration = std::time::Duration::from_millis(1600);
+/// If the site hasn't loaded by then (offline), show the main window anyway: it explains.
+#[cfg(desktop)]
+const SPLASH_MAX: std::time::Duration = std::time::Duration::from_secs(10);
 #[cfg(desktop)]
 const MINIMIZED_ARG: &str = "--minimized";
 
@@ -46,6 +55,8 @@ pub struct AppState {
     /// Window size and position saved while the mini window is on.
     pub mini: Mutex<Option<(PhysicalSize<u32>, PhysicalPosition<i32>)>>,
     pub tray_hint_shown: Mutex<bool>,
+    /// When the splash opened; taken once the main window is revealed.
+    pub splash_since: Mutex<Option<std::time::Instant>>,
 }
 
 /// Where the tray icon lives, in the words people use on each system.
@@ -129,12 +140,27 @@ fn create_main_window<R: Runtime>(app: &AppHandle<R>, start: &Url, visible: bool
 
     let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App("index.html".into()));
     #[cfg(desktop)]
-    let builder = builder
-        .title("Meetlane")
-        .inner_size(1280.0, 800.0)
-        .min_inner_size(420.0, 320.0)
-        .center()
-        .visible(false);
+    let builder = {
+        let reveal_base = base.clone();
+        builder
+            .title("Meetlane")
+            .inner_size(1280.0, 800.0)
+            .min_inner_size(420.0, 320.0)
+            .center()
+            .visible(false)
+            // Show the main window once Meetlane itself has loaded (the splash covers the wait).
+            .on_page_load(move |window, payload| {
+                if payload.event() == tauri::webview::PageLoadEvent::Finished && payload.url().origin() == reveal_base.origin() {
+                    reveal_main(window.app_handle());
+                }
+            })
+    };
+    // Our own title bar (drawn by the page) instead of the system one.
+    #[cfg(any(windows, target_os = "linux"))]
+    let builder = builder.decorations(false).shadow(true);
+    // macOS keeps its traffic lights, over the page, without a title.
+    #[cfg(target_os = "macos")]
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
 
     let window = builder
         .initialization_script(format!("window.__ORBIT_MEET_TARGET__ = {target};"))
@@ -164,14 +190,63 @@ fn create_main_window<R: Runtime>(app: &AppHandle<R>, start: &Url, visible: bool
         }
     });
 
+    // The splash shows while Meetlane loads; without it, show the window straight away.
     #[cfg(desktop)]
-    if visible {
+    if visible && !open_splash(app) {
         let _ = window.show();
         let _ = window.set_focus();
     }
     #[cfg(mobile)]
     let _ = (window, visible);
     Ok(())
+}
+
+/// Opens the small loading window. Returns false if it couldn't be created.
+#[cfg(desktop)]
+fn open_splash<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let built = WebviewWindowBuilder::new(app, SPLASH_WINDOW, WebviewUrl::App("splash.html".into()))
+        .title("Meetlane")
+        .inner_size(320.0, 380.0)
+        .resizable(false)
+        .maximizable(false)
+        .decorations(false)
+        .shadow(true)
+        // Same navy as the page, so nothing flashes before it paints.
+        .background_color(tauri::window::Color(11, 16, 40, 255))
+        .center()
+        .focused(true)
+        .build();
+    if built.is_err() {
+        return false;
+    }
+    if let Ok(mut since) = app.state::<AppState>().splash_since.lock() {
+        *since = Some(std::time::Instant::now());
+    }
+    // Safety net: never keep the splash forever.
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(SPLASH_MAX);
+        reveal_main(&handle);
+    });
+    true
+}
+
+/// Swaps the splash for the main window (once, and not before SPLASH_MIN).
+#[cfg(desktop)]
+fn reveal_main<R: Runtime>(app: &AppHandle<R>) {
+    let Some(since) = app.state::<AppState>().splash_since.lock().ok().and_then(|mut since| since.take()) else { return };
+    let wait = SPLASH_MIN.saturating_sub(since.elapsed());
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        let main_thread = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            show_main_window(&main_thread);
+            if let Some(splash) = main_thread.get_webview_window(SPLASH_WINDOW) {
+                let _ = splash.close();
+            }
+        });
+    });
 }
 
 #[cfg(desktop)]
@@ -205,7 +280,10 @@ fn desktop_plugins<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> 
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![MINIMIZED_ARG])))
         .plugin(
             tauri_plugin_window_state::Builder::default()
-                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                // Not visibility (start-up decides) and not decorations (the window draws its own title bar).
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE - StateFlags::DECORATIONS)
+                // The splash always opens small and centered.
+                .with_denylist(&[SPLASH_WINDOW])
                 .build(),
         )
 }
@@ -252,6 +330,7 @@ pub fn run() {
         settings: Mutex::new(settings::DesktopSettings::default()),
         mini: Mutex::new(None),
         tray_hint_shown: Mutex::new(false),
+        splash_since: Mutex::new(None),
     };
 
     let builder = tauri::Builder::default();

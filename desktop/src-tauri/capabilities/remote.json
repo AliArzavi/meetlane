@@ -1,10 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "orbit-meet-site",
-  "description": "What the Orbit Meet website may do inside the desktop app: report the call state, show notifications, use the mini window and desktop settings, and listen for tray/shortcut events. No file, shell or other system access.",
-  "windows": ["main"],
+  "description": "What the Meetlane website may do inside the app: report the call state, show notifications, use the mini window and desktop settings, listen for tray/shortcut events, and move, minimize, maximize or close its own window (for the custom title bar). No file, shell or other system access.",
+  "windows": [
+    "main"
+  ],
   "remote": {
-    "urls": ["https://voice-chat-khaki.vercel.app/*", "http://localhost:3000/*"]
+    "urls": [
+      "https://voice-chat-khaki.vercel.app/*",
+      "http://localhost:3000/*"
+    ]
   },
   "permissions": [
     "core:event:allow-listen",
@@ -15,6 +20,12 @@
     "allow-get-desktop-settings",
     "allow-set-desktop-settings",
     "allow-app-info",
-    "allow-focus-window"
+    "allow-focus-window",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-close"
   ]
 }

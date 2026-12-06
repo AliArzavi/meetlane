@@ -580,3 +580,35 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
 .tile-actions { right: 10px; }
 .tile.is-compact .tile-actions { right: 6px; }
 @media (prefers-reduced-motion: reduce) { .tile-ring, .tile-ring-outer, .tile-name .speaking-bars i { transition: none; } }
+
+/* ───────────── Desktop app title bar (replaces the system one) ───────────── */
+html[data-titlebar] { --titlebar-h: 34px; }
+html[data-titlebar="mac"] { --titlebar-h: 30px; }
+/* The page scrolls below the bar, so its scrollbar never runs under the window buttons. */
+html[data-titlebar] { overflow: hidden; }
+html[data-titlebar] body { position: fixed; inset: var(--titlebar-h) 0 0; overflow-y: auto; overscroll-behavior: contain; }
+.titlebar {
+  position: fixed; z-index: 1000; inset: 0 0 auto; height: var(--titlebar-h, 34px);
+  display: flex; align-items: center; justify-content: space-between;
+  background: #fff; color: var(--slate); box-shadow: inset 0 -1px 0 #E2E6F099;
+  user-select: none; -webkit-user-select: none; transition: background .25s, color .25s, box-shadow .25s;
+}
+.titlebar-brand { display: flex; align-items: center; gap: 8px; padding-left: 12px; font-size: 12.5px; font-weight: 600; letter-spacing: -.005em; pointer-events: auto; }
+.titlebar-brand .brand-mark { height: 12px; width: auto; }
+.titlebar.is-mac { justify-content: center; }
+.titlebar.is-mac .titlebar-brand { padding-left: 0; }
+.titlebar-controls { display: flex; height: 100%; }
+.titlebar-button {
+  display: grid; place-items: center; width: 46px; height: 100%; border: 0; padding: 0;
+  background: transparent; color: inherit; cursor: default; transition: background .12s, color .12s;
+}
+.titlebar-button svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; shape-rendering: geometricPrecision; }
+.titlebar-button:hover { background: #0B10280D; color: var(--navy); }
+.titlebar-button:active { background: #0B10281A; }
+.titlebar-close:hover { background: #DC2626; color: #fff; }
+.titlebar-close:active { background: #B91C1C; color: #fff; }
+.titlebar-button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+/* In a call the bar blends into the dark room. */
+html:has(.meet-app.in-call) .titlebar { background: var(--room, #101321); color: #A3ABC2; box-shadow: none; }
+html:has(.meet-app.in-call) .titlebar-button:hover { background: #ffffff14; color: #fff; }
+html:has(.meet-app.in-call) .titlebar-close:hover { background: #DC2626; }

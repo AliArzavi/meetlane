@@ -1,6 +1,6 @@
 {
   "name": "orbit-meet-desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Meetlane apps for Windows, macOS, Linux and Android: a Tauri 2 shell around the Meetlane web app with native tray, global shortcuts, notifications and deep links.",
   "scripts": {
