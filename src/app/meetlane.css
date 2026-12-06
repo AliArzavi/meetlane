@@ -461,63 +461,6 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
 .side-panel ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent) padding-box; }
 .in-call .side-panel { color-scheme: dark; }
 
-/* ──────────────────────────────── Dialogs & settings ──────────────────────────────── */
-html .od-overlay { background: #0B102859; backdrop-filter: blur(4px); }
-html .od-dialog { padding: 28px; border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 32px 64px -24px #0B102859, 0 8px 24px -8px #0B10281f; animation-timing-function: var(--ease); }
-html .od-dialog-title { color: var(--navy); font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
-html .od-dialog-description { color: var(--slate); }
-html .od-icon-button { border-radius: 12px; color: var(--slate); }
-html .od-icon-button:hover { background: var(--soft); color: var(--navy); transform: none; }
-html .od-label { color: var(--navy); font-size: 13.5px; font-weight: 600; }
-html .od-input-wrap, html .od-invite-input, html .od-standalone-input, html .od-textarea, html .od-select { border-color: var(--line); border-radius: 12px; }
-html .od-input-wrap:hover, html .od-standalone-input:hover, html .od-textarea:hover, html .od-select:hover { border-color: var(--outline); }
-html .od-input-wrap:focus-within, html .od-invite-input:focus-within, html .od-standalone-input:focus, html .od-textarea:focus, html .od-select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px #3e46f426; }
-html .od-input { height: 48px; }
-html .od-primary, html .od-secondary, html .od-copy { border-radius: 12px; font-weight: 600; }
-html .od-primary { min-height: 46px; padding: 8px 20px; background: var(--brand); }
-html .od-primary:hover:not(:disabled) { background: var(--brand-hover); box-shadow: none; }
-html .od-secondary, html .od-copy { background: var(--brand-tint); color: var(--brand); }
-html .od-secondary:hover:not(:disabled), html .od-copy:hover { background: #E2E5FF; }
-html .od-notice { border-radius: 12px; }
-html .od-toggle-row { padding: 12px 10px; border-radius: 14px; }
-html .od-toggle-icon { border-radius: 10px; background: var(--brand-tint); color: var(--brand); }
-html .od-toggle-copy strong { color: var(--navy); font-weight: 600; }
-/* Switch: a plain track and knob. */
-html .od-switch { flex-basis: 44px; width: 44px; height: 26px; border: 0; border-radius: 13px; background: #D5DAE6; }
-html .od-switch::before { left: 3px; width: 20px; height: 20px; margin-top: -10px; background: #fff; box-shadow: 0 1px 2px #0B102840; transition: transform .25s var(--ease); }
-html .od-switch.od-on { background: var(--brand); }
-html .od-switch.od-on::before { width: 20px; height: 20px; margin-top: -10px; transform: translateX(18px); }
-html .od-toggle-row:active .od-switch::before { width: 22px; height: 20px; margin-top: -10px; }
-html .od-tabs > button.od-tab-active { color: var(--brand); }
-html .od-tabs > button::after { background: var(--brand); }
-html .od-dialog.od-settings-dialog { padding: 24px 24px 0; }
-html .od-settings-nav { padding: 12px; gap: 2px; width: 220px; }
-html .od-settings-nav button { height: 42px; padding: 0 12px; border-radius: 10px; color: var(--navy); font-weight: 500; }
-html .od-settings-nav button.od-nav-active { background: var(--brand-tint); color: var(--navy); font-weight: 600; }
-html .od-settings-nav button.od-nav-active svg { color: var(--brand); }
-html .od-settings-content { padding: 18px 24px 24px 4px; }
-html .od-section-title { color: var(--navy); font-weight: 600; }
-html .od-section-title svg { color: var(--brand); }
-html .od-choice button { border-color: var(--line); border-radius: 12px; }
-html .od-choice button.od-choice-on, html .od-surfaces button.od-surface-on { border-color: var(--brand); background: var(--brand-tint); box-shadow: inset 0 0 0 1px var(--brand); }
-html .od-choice strong, html .od-surfaces strong { color: var(--navy); font-weight: 600; }
-html .od-choice-on .od-choice-dot { border-color: var(--brand); }
-html .od-choice-dot::after { background: var(--brand); }
-html .od-meter i { border-radius: 2px; }
-html .od-meter i.od-meter-lit { background: var(--brand); }
-html .od-camera-preview { border-radius: 14px; background: var(--room); color: #9BA3BE; }
-html .od-surfaces button { border-color: var(--line); border-radius: 14px; }
-html .od-surface-art { border-radius: 10px; }
-html .od-surface-on .od-surface-art { background: var(--brand); }
-html .od-shortcut kbd, html .od-key-button kbd { border: 1px solid var(--line); border-bottom-width: 2px; background: #fff; color: var(--navy); }
-html .od-key-button.od-recording { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); }
-html .od-link-button { color: var(--brand); font-weight: 600; }
-.global-search { border-color: var(--line); border-radius: 12px; color: var(--slate); }
-.global-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px #3e46f426; }
-.results-label { color: var(--slate); font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
-.search-result, .explore-rooms > button { border-radius: 12px; }
-.explore-room-icon { border-radius: 10px; }
-
 /* ──────────────────────────────── Toasts, tooltips, banners ──────────────────────────────── */
 .tooltip { padding: 6px 10px; border-radius: 8px; background: var(--navy); font-size: 12.5px; font-weight: 600; box-shadow: 0 8px 20px -8px #0B102866; }
 .in-call .tooltip, .tooltip { color: #fff; }
@@ -542,14 +485,6 @@ html .od-link-button { color: var(--brand); font-weight: 600; }
   .side-panel-header::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--outline); opacity: .6; }
   .side-panel .chat-composer-wrap { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .side-panel .composer-hint { display: none; }
-  html .od-dialog { top: auto; bottom: 0; left: 0; width: 100vw; max-height: 92dvh; transform: none; border-width: 1px 0 0; border-radius: 22px 22px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); animation-name: sheet-up; }
-  html .od-dialog[data-state="closed"] { animation-name: od-fade-out; }
-  html .od-dialog.od-settings-dialog { width: 100vw; height: 92dvh; padding: 22px 20px 0; }
-  html .od-settings-layout { margin: 0 -20px; }
-  html .od-settings-nav { width: auto; padding: 10px 16px; gap: 4px; scrollbar-width: none; }
-  html .od-settings-nav::-webkit-scrollbar { display: none; }
-  html .od-settings-nav button { flex: 0 0 auto; padding: 0 12px; }
-  html .od-settings-content { padding: 12px 20px calc(24px + env(safe-area-inset-bottom)); }
   .toast { left: 12px; right: 12px; width: auto; }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }

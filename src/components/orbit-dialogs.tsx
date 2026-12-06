@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AppWindow, ArrowRight, AudioLines, Bell, Check, Command, Keyboard, Laptop, PanelTop, RotateCcw, Zap, ChevronDown, Copy, FlipHorizontal2, Hand, Headphones, Info, Link2, LoaderCircle, LockKeyhole, MessageSquareText, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Sparkles, Video, VideoOff, Volume2 } from "lucide-react";
+import { AppWindow, Check, Command, Keyboard, Laptop, PanelTop, RotateCcw, ChevronDown, Copy, Headphones, Info, Link2, LoaderCircle, LockKeyhole, Mic, Monitor, MonitorUp, ShieldCheck, SlidersHorizontal, Video, VideoOff } from "lucide-react";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, type MeetingSettings, type NoiseMode, type NoiseStatus, type ScreenQuality, type ScreenSurface, type ShortcutAction, type VideoQuality } from "@/lib/settings";
-import { Dialog } from "./ui/dialog";
+import { Dialog, DialogClose } from "./ui/dialog";
 import { comboToAccelerator, desktop, formatAccelerator, hasModifier, type DesktopSettings } from "@/lib/desktop";
 import "./orbit-dialogs.css";
 
@@ -15,11 +15,12 @@ function errorText(error: unknown) {
 }
 
 function Notice({ children }: { children: ReactNode }) {
-  return <div className="od-notice"><Info size={16} aria-hidden="true" /><span>{children}</span></div>;
+  return <div className="md-notice"><Info size={16} aria-hidden="true" /><span>{children}</span></div>;
 }
 
-function SubmitButton({ busy, children }: { busy: boolean; children: ReactNode }) {
-  return <button className="od-primary od-full" type="submit" disabled={busy}>{busy ? <LoaderCircle className="od-spin" size={17} /> : null}{children}{!busy ? <ArrowRight size={17} /> : null}</button>;
+/** A titled group of settings, like a section on a settings page. */
+function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return <section className="md-section"><div className="md-section-head"><h3>{title}</h3>{description ? <p>{description}</p> : null}</div>{children}</section>;
 }
 
 export function CreateRoomDialog({ open, onOpenChange, onCreate }: ControlledDialog & {
@@ -45,15 +46,25 @@ export function CreateRoomDialog({ open, onOpenChange, onCreate }: ControlledDia
     finally { setBusy(false); }
   }
 
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }} title="New meeting" description="Choose a name and who can join.">
-    <form className="od-form" onSubmit={submit}>
-      <label className="od-label" htmlFor="od-room-name">Meeting name<span className="od-field-count">{name.length}/40</span></label>
-      <div className="od-input-wrap"><AudioLines size={17} /><input id="od-room-name" className="od-input" autoComplete="off" maxLength={40} placeholder="Name your meeting" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} /></div>
-      <label className="od-label" htmlFor="od-room-description">Description<span className="od-optional">optional</span></label>
-      <textarea id="od-room-description" className="od-textarea" rows={2} placeholder="What is this meeting for?" maxLength={160} value={description} onChange={(event) => setDescription(event.target.value)} />
-      <button type="button" role="switch" aria-checked={isPrivate} className="od-toggle-row" onClick={() => setIsPrivate(!isPrivate)}><span className="od-toggle-icon"><LockKeyhole size={18} /></span><span className="od-toggle-copy"><strong>Keep it invite-only</strong><small>Only people with your invitation can join.</small></span><span className={`od-switch ${isPrivate ? "od-on" : ""}`} /></button>
-      {error ? <p className="od-error" role="alert">{error}</p> : null}
-      <SubmitButton busy={busy}>{busy ? "Creating meeting…" : "Create meeting"}</SubmitButton>
+  return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }} title="Create a meeting" description="Give it a name, then share the link whenever you’re ready."
+    footer={<><DialogClose className="md-btn md-btn-ghost" disabled={busy}>Cancel</DialogClose><button className="md-btn md-btn-primary" type="submit" form="md-create-form" disabled={busy}>{busy ? <LoaderCircle className="md-spin" size={16} /> : null}{busy ? "Creating…" : "Create meeting"}</button></>}>
+    <form id="md-create-form" className="md-form" onSubmit={submit}>
+      <div className="md-field">
+        <label className="md-label" htmlFor="od-room-name">Name<span className="md-count">{name.length}/40</span></label>
+        <input id="od-room-name" className="md-input" autoComplete="off" maxLength={40} placeholder="e.g. Weekly design review" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} data-autofocus />
+      </div>
+      <div className="md-field">
+        <label className="md-label" htmlFor="od-room-description">Description<span className="md-optional">Optional</span></label>
+        <textarea id="od-room-description" className="md-input md-textarea" rows={2} placeholder="What’s this meeting about?" maxLength={160} value={description} onChange={(event) => setDescription(event.target.value)} />
+      </div>
+      <div className="md-field">
+        <span className="md-label">Who can join</span>
+        <div className="md-options" role="radiogroup" aria-label="Who can join">
+          <button type="button" role="radio" aria-checked={isPrivate} className="md-option" onClick={() => setIsPrivate(true)}><LockKeyhole size={18} /><span><strong>Invite only</strong><small>People need your invite link</small></span><i className="md-radio" aria-hidden="true" /></button>
+          <button type="button" role="radio" aria-checked={!isPrivate} className="md-option" onClick={() => setIsPrivate(false)}><Link2 size={18} /><span><strong>Anyone with the link</strong><small>Shows up as an open meeting</small></span><i className="md-radio" aria-hidden="true" /></button>
+        </div>
+      </div>
+      {error ? <p className="md-error" role="alert">{error}</p> : null}
     </form>
   </Dialog>;
 }
@@ -74,11 +85,19 @@ export function InviteDialog({ open, onOpenChange, inviteUrl, roomName, preview 
     }
   }
 
-  return <Dialog open={open} onOpenChange={onOpenChange} title={`Invite to ${roomName}`} description={preview ? "This preview link opens this room on this browser. Other devices need live services." : "Share the room link with someone you'd like to invite."}>
-    <label className="od-label" htmlFor="od-invite-link">Your invitation link</label>
-    <div className="od-invite-input"><Link2 size={17} /><input ref={inputRef} id="od-invite-link" readOnly value={inviteUrl} onClick={(event) => event.currentTarget.select()} /><button className={`od-copy ${copied ? "od-copied" : ""}`} type="button" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "Copied" : "Copy"}</button></div>
-    <p className="od-copy-status" role="status">{copied ? "Link copied." : copyError ? "Select the link and copy it with Ctrl+C or ⌘C." : preview ? "Available in this browser only." : "Ready to share."}</p>
-    {!preview ? <Notice>Anyone with this invitation can join the room. Only share it with people you trust.</Notice> : null}
+  const canShare = typeof navigator !== "undefined" && "share" in navigator;
+  return <Dialog open={open} onOpenChange={onOpenChange} title="Invite people" description={preview ? "This preview link only works in this browser." : `Share this link to bring people into ${roomName}.`}
+    footerStart={!preview ? <a className="md-btn md-btn-ghost" href={`mailto:?subject=${encodeURIComponent(`Join ${roomName} on Meetlane`)}&body=${encodeURIComponent(inviteUrl)}`}>Send by email</a> : null}
+    footer={<>{canShare && !preview ? <button type="button" className="md-btn md-btn-secondary" onClick={() => void navigator.share({ title: roomName, url: inviteUrl }).catch(() => {})}>Share…</button> : null}<DialogClose className="md-btn md-btn-secondary">Done</DialogClose></>}>
+    <div className="md-field">
+      <label className="md-label" htmlFor="od-invite-link">Meeting link</label>
+      <div className="md-copy-field">
+        <input ref={inputRef} id="od-invite-link" readOnly value={inviteUrl} onClick={(event) => event.currentTarget.select()} />
+        <button className={`md-btn ${copied ? "md-btn-done" : "md-btn-primary"}`} type="button" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "Copied" : "Copy link"}</button>
+      </div>
+      <p className="md-hint" role="status">{copyError ? "Select the link and press Ctrl+C (⌘C on Mac)." : copied ? "Link copied. Paste it anywhere." : preview ? "Live meetings work on any device." : "Anyone with this link can ask to join."}</p>
+    </div>
+    {!preview ? <Notice>Only share the link with people you trust. You can require approval for new people in Meeting details.</Notice> : null}
   </Dialog>;
 }
 
@@ -107,21 +126,24 @@ const SCREEN_OPTIONS: { value: ScreenQuality; title: string; text: string }[] = 
   { value: "motion", title: "Video & motion", text: "Smooth 30 fps. Best for videos, games and animations." },
 ];
 
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; title: string; text: string }[]; onChange: (value: T) => void }) {
-  return <div className="od-choice" role="radiogroup" aria-label={label}>{options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={value === option.value} className={value === option.value ? "od-choice-on" : ""} onClick={() => onChange(option.value)}>
-    <span className="od-choice-dot" aria-hidden="true" /><strong>{option.title}</strong><small>{option.text}</small>
+/** A list of options, one per row. `segmented` shows short options side by side. */
+function Choice<T extends string>({ label, value, options, onChange, segmented = false }: { label: string; value: T; options: { value: T; title: string; text: string }[]; onChange: (value: T) => void; segmented?: boolean }) {
+  if (segmented) return <div className="md-segmented" role="radiogroup" aria-label={label}>{options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={value === option.value} onClick={() => onChange(option.value)}><strong>{option.title}</strong><small>{option.text}</small></button>)}</div>;
+  return <div className="md-options" role="radiogroup" aria-label={label}>{options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={value === option.value} className="md-option" onClick={() => onChange(option.value)}>
+    <span><strong>{option.title}</strong><small>{option.text}</small></span><i className="md-radio" aria-hidden="true" />
   </button>)}</div>;
 }
 
-function Toggle({ icon, title, text, checked, onChange }: { icon: ReactNode; title: string; text: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return <button type="button" role="switch" aria-checked={checked} className="od-toggle-row" onClick={() => onChange(!checked)}><span className="od-toggle-icon">{icon}</span><span className="od-toggle-copy"><strong>{title}</strong><small>{text}</small></span><span className={`od-switch ${checked ? "od-on" : ""}`} /></button>;
+/** A setting with an on/off switch. */
+function Toggle({ title, text, checked, onChange }: { icon?: ReactNode; title: string; text: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return <button type="button" role="switch" aria-checked={checked} className="md-row md-toggle" onClick={() => onChange(!checked)}><span className="md-row-copy"><strong>{title}</strong><small>{text}</small></span><span className="md-switch" aria-hidden="true" /></button>;
 }
 
-function DeviceSelect({ id, icon, label, value, devices, fallback, disabled, onChange }: { id: string; icon: ReactNode; label: string; value: string; devices: MediaDeviceInfo[]; fallback: string; disabled?: boolean; onChange: (id: string) => void }) {
-  return <>
-    <label className="od-label" htmlFor={id}>{icon}{label}</label>
-    <div className="od-select-wrap"><select id={id} className="od-select" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}><option value="default">{fallback}</option>{devices.filter((device) => device.deviceId && device.deviceId !== "default").map((device, index) => <option value={device.deviceId} key={device.deviceId}>{device.label || `${label} ${index + 1}`}</option>)}</select><ChevronDown size={16} /></div>
-  </>;
+function DeviceSelect({ id, label, value, devices, fallback, disabled, onChange }: { id: string; icon?: ReactNode; label: string; value: string; devices: MediaDeviceInfo[]; fallback: string; disabled?: boolean; onChange: (id: string) => void }) {
+  return <div className="md-field">
+    <label className="md-label" htmlFor={id}>{label}</label>
+    <div className="md-select"><select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}><option value="default">{fallback}</option>{devices.filter((device) => device.deviceId && device.deviceId !== "default").map((device, index) => <option value={device.deviceId} key={device.deviceId}>{device.label || `${label} ${index + 1}`}</option>)}</select><ChevronDown size={16} aria-hidden="true" /></div>
+  </div>;
 }
 
 export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCall, displayName, onDisplayNameChange, settings, onSettingsChange, noiseStatus, desktopApp = false }: ControlledDialog & {
@@ -299,80 +321,110 @@ export function SettingsDialog({ open, onOpenChange, initialTab = "audio", inCal
     { id: "general", label: "General", icon: <SlidersHorizontal size={18} /> },
   ];
 
-  return <Dialog open={open} onOpenChange={onOpenChange} title="Settings" className="od-settings-dialog">
-    <div className="od-settings-layout">
-      <nav className="od-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">{tabs.map((item) => <button key={item.id} id={`od-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls={`od-panel-${item.id}`} className={tab === item.id ? "od-nav-active" : ""} onClick={() => { stopTest(); setRecording(null); setTab(item.id); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
-      <div className="od-settings-content" id={`od-panel-${tab}`} role="tabpanel" aria-labelledby={`od-tab-${tab}`} key={tab}>
+  const current = tabs.find((item) => item.id === tab) ?? tabs[0];
+  const intro: Record<SettingsTab, string> = {
+    audio: "Your microphone, speaker and noise filtering.",
+    video: "Your camera and how sharp your video is.",
+    screen: "How your screen looks when you present.",
+    shortcuts: "Control a call from your keyboard.",
+    desktop: "Options that only exist in the Meetlane app.",
+    general: "Your name and app sounds.",
+  };
+
+  return <Dialog open={open} onOpenChange={onOpenChange} title="Settings" size="lg" className="md-settings">
+    <div className="md-settings-layout">
+      <nav className="md-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+        {tabs.map((item) => <button key={item.id} id={`od-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls={`od-panel-${item.id}`} onClick={() => { stopTest(); setRecording(null); setTab(item.id); }}>{item.icon}<span>{item.label}</span></button>)}
+        <p className="md-nav-note">Changes save automatically.</p>
+      </nav>
+      <div className="md-panel" id={`od-panel-${tab}`} role="tabpanel" aria-labelledby={`od-tab-${tab}`} key={tab}>
+        <div className="md-panel-head"><h2>{current.label}</h2><p>{intro[tab]}</p></div>
         {tab === "audio" && <>
-          {permissions.audio === "denied" ? <div className="od-permission-card od-blocked"><strong>Microphone is blocked</strong><p>Click the lock icon next to the address bar, allow the microphone, then reload the page.</p></div>
-            : !audioGranted && <div className="od-permission-card"><strong>Allow microphone access</strong><p>Your browser only shows device names after you allow access. Your mic turns off right after.</p><button type="button" className="od-secondary" onClick={() => void requestAccess("audio")} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <Mic size={15} />}Allow access</button></div>}
-          <DeviceSelect id="od-input-device" icon={<Mic size={14} />} label="Microphone" value={settings.inputDeviceId} devices={microphones} fallback="System default microphone" disabled={!audioGranted || testing} onChange={(id) => onSettingsChange({ inputDeviceId: id })} />
-          <DeviceSelect id="od-output-device" icon={<Volume2 size={14} />} label="Speaker" value={settings.outputDeviceId} devices={speakers} fallback="System default speaker" disabled={!audioGranted || !outputSupported} onChange={(id) => onSettingsChange({ outputDeviceId: id })} />
-          {!outputSupported && <p className="od-inline-hint">This browser uses your system’s default speaker.</p>}
-          <div className="od-mic-test"><div><strong>Microphone test</strong><p>{testing ? "Speak to check your level." : "Check your level before you talk."}</p></div><button type="button" className="od-secondary" onClick={() => void toggleMicTest()} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <AudioLines size={15} />}{testing ? "Stop test" : "Test mic"}</button></div>
-          <div className="od-meter" role="meter" aria-label="Microphone input level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>{Array.from({ length: 32 }, (_, index) => <i className={testing && index / 32 < level ? "od-meter-lit" : ""} key={index} />)}</div>
-          <h3 className="od-section-title"><Sparkles size={16} />Noise cancellation</h3>
-          <Choice label="Noise cancellation" value={settings.noise} options={NOISE_OPTIONS} onChange={(noise) => onSettingsChange({ noise })} />
-          <p className="od-status"><span className={`od-status-dot ${inCall && noiseStatus !== "off" ? "od-status-live" : ""}`} />{inCall ? NOISE_STATUS[noiseStatus] : "Applies when you join a call."}</p>
+          {permissions.audio === "denied" ? <div className="md-alert md-alert-danger"><strong>Microphone is blocked</strong><p>Click the lock icon next to the address bar, allow the microphone, then reload the page.</p></div>
+            : !audioGranted && <div className="md-alert"><div><strong>Allow microphone access</strong><p>Your browser shows device names after you allow access. The mic turns off right after.</p></div><button type="button" className="md-btn md-btn-secondary" onClick={() => void requestAccess("audio")} disabled={busy}>{busy ? <LoaderCircle size={15} className="md-spin" /> : null}Allow</button></div>}
+          <Section title="Devices">
+            <div className="md-grid-2">
+              <DeviceSelect id="od-input-device" label="Microphone" value={settings.inputDeviceId} devices={microphones} fallback="System default" disabled={!audioGranted || testing} onChange={(id) => onSettingsChange({ inputDeviceId: id })} />
+              <DeviceSelect id="od-output-device" label="Speaker" value={settings.outputDeviceId} devices={speakers} fallback="System default" disabled={!audioGranted || !outputSupported} onChange={(id) => onSettingsChange({ outputDeviceId: id })} />
+            </div>
+            {!outputSupported && <p className="md-hint">This browser always uses your system’s default speaker.</p>}
+            <div className="md-meter-row">
+              <div className="md-meter" role="meter" aria-label="Microphone input level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}><span style={{ transform: `scaleX(${testing ? Math.max(level, 0.02) : 0})` }} /></div>
+              <button type="button" className="md-btn md-btn-secondary" onClick={() => void toggleMicTest()} disabled={busy}>{busy ? <LoaderCircle size={15} className="md-spin" /> : <Mic size={15} />}{testing ? "Stop" : "Test mic"}</button>
+            </div>
+            <p className="md-hint">{testing ? "Speak normally. The bar should move into the middle." : "Check your level before you talk."}</p>
+          </Section>
+          <Section title="Noise filtering" description={inCall ? NOISE_STATUS[noiseStatus] : "Applies when you join a call."}>
+            <Choice label="Noise filtering" value={settings.noise} options={NOISE_OPTIONS} onChange={(noise) => onSettingsChange({ noise })} />
+          </Section>
         </>}
         {tab === "video" && <>
-          <div className={`od-camera-preview ${settings.mirrorVideo ? "od-mirrored" : ""}`}>{cameraTest ? <video ref={videoRef} autoPlay muted playsInline aria-label="Camera preview" /> : <div className="od-camera-empty"><VideoOff size={26} /><span>{inCall ? "Your camera preview shows in the call." : "Camera is off"}</span></div>}</div>
-          <button type="button" className="od-secondary od-camera-button" onClick={() => void toggleCameraTest()} disabled={busy}>{busy ? <LoaderCircle size={15} className="od-spin" /> : <Video size={15} />}{cameraTest ? "Stop preview" : "Preview camera"}</button>
-          <DeviceSelect id="od-camera-device" icon={<Video size={14} />} label="Camera" value={settings.cameraDeviceId} devices={cameras} fallback={videoGranted ? "System default camera" : "Allow camera access to choose"} disabled={!videoGranted || Boolean(cameraTest)} onChange={(id) => onSettingsChange({ cameraDeviceId: id })} />
-          {!videoGranted && <button type="button" className="od-link-button" onClick={() => void requestAccess("video")} disabled={busy}>Allow camera access</button>}
-          <h3 className="od-section-title">Send resolution</h3>
-          <Choice label="Video quality" value={settings.videoQuality} options={VIDEO_OPTIONS} onChange={(videoQuality) => onSettingsChange({ videoQuality })} />
-          <p className="od-inline-hint">Others receive a lower resolution automatically when their connection is slow.</p>
-          <Toggle icon={<FlipHorizontal2 size={18} />} title="Mirror my video" text="Only changes how you see yourself. Others always see you the right way round." checked={settings.mirrorVideo} onChange={(mirrorVideo) => onSettingsChange({ mirrorVideo })} />
+          <Section title="Camera">
+            <div className={`md-camera ${settings.mirrorVideo ? "md-mirrored" : ""}`}>{cameraTest ? <video ref={videoRef} autoPlay muted playsInline aria-label="Camera preview" /> : <div className="md-camera-empty"><VideoOff size={22} /><span>{inCall ? "Your camera shows in the call." : "Preview is off"}</span></div>}
+              <button type="button" className="md-btn md-btn-overlay" onClick={() => void toggleCameraTest()} disabled={busy}>{busy ? <LoaderCircle size={15} className="md-spin" /> : <Video size={15} />}{cameraTest ? "Stop preview" : "Preview"}</button>
+            </div>
+            <DeviceSelect id="od-camera-device" label="Camera" value={settings.cameraDeviceId} devices={cameras} fallback={videoGranted ? "System default" : "Allow camera access to choose"} disabled={!videoGranted || Boolean(cameraTest)} onChange={(id) => onSettingsChange({ cameraDeviceId: id })} />
+            {!videoGranted && <button type="button" className="md-link" onClick={() => void requestAccess("video")} disabled={busy}>Allow camera access</button>}
+          </Section>
+          <Section title="Quality" description="People on slow connections get a lower resolution automatically.">
+            <Choice label="Video quality" value={settings.videoQuality} options={VIDEO_OPTIONS} onChange={(videoQuality) => onSettingsChange({ videoQuality })} segmented />
+          </Section>
+          <div className="md-rows"><Toggle title="Mirror my video" text="Only changes how you see yourself." checked={settings.mirrorVideo} onChange={(mirrorVideo) => onSettingsChange({ mirrorVideo })} /></div>
         </>}
         {tab === "screen" && <>
-          <h3 className="od-section-title od-first">Optimize for</h3>
-          <Choice label="Screen share quality" value={settings.screenQuality} options={SCREEN_OPTIONS} onChange={(screenQuality) => onSettingsChange({ screenQuality })} />
-          <Toggle icon={<Volume2 size={18} />} title="Share audio" text="Include the sound from a tab or your computer when the browser allows it." checked={settings.screenAudio} onChange={(screenAudio) => onSettingsChange({ screenAudio })} />
-          <Notice>Changes apply the next time you present. Your own tab is hidden from the picker so you don’t share a mirror of the call.</Notice>
+          <Section title="Optimize for">
+            <Choice label="Screen share quality" value={settings.screenQuality} options={SCREEN_OPTIONS} onChange={(screenQuality) => onSettingsChange({ screenQuality })} />
+          </Section>
+          <div className="md-rows"><Toggle title="Share audio" text="Include sound from a tab or your computer when the browser allows it." checked={settings.screenAudio} onChange={(screenAudio) => onSettingsChange({ screenAudio })} /></div>
+          <p className="md-hint">Changes apply the next time you present.</p>
         </>}
         {tab === "shortcuts" && <>
-          <Toggle icon={<Command size={18} />} title="Keyboard shortcuts" text="Control the call from your keyboard. They pause while you type." checked={settings.shortcutsEnabled} onChange={(shortcutsEnabled) => onSettingsChange({ shortcutsEnabled })} />
-          <div className={`od-shortcut-list ${settings.shortcutsEnabled ? "" : "od-disabled"}`}>
-            {SHORTCUT_ACTIONS.map(({ action, label }) => <div className="od-shortcut-row" key={action}>
-              <span>{label}</span>
-              <button type="button" className={`od-key-button ${recording === action ? "od-recording" : ""}`} disabled={!settings.shortcutsEnabled} aria-label={`Change shortcut for ${label}`} onClick={() => { setShortcutNote(""); setRecording(recording === action ? null : action); }}>
+          <div className="md-rows"><Toggle title="Keyboard shortcuts" text="They pause while you’re typing in a field." checked={settings.shortcutsEnabled} onChange={(shortcutsEnabled) => onSettingsChange({ shortcutsEnabled })} /></div>
+          <div className={`md-rows md-keys ${settings.shortcutsEnabled ? "" : "md-disabled"}`}>
+            {SHORTCUT_ACTIONS.map(({ action, label }) => <div className="md-row" key={action}>
+              <span className="md-row-copy"><strong>{label}</strong></span>
+              <button type="button" className={`md-key-button ${recording === action ? "md-recording" : ""}`} disabled={!settings.shortcutsEnabled} aria-label={`Change shortcut for ${label}`} onClick={() => { setShortcutNote(""); setRecording(recording === action ? null : action); }}>
                 {recording === action ? <em>Press keys…</em> : formatCombo(settings.shortcuts[action]).map((key) => <kbd key={key}>{key}</kbd>)}
               </button>
             </div>)}
           </div>
-          <p className="od-inline-hint" role="status">{recording ? "Press the new key or combination. Esc cancels." : shortcutNote || "Click a shortcut to change it. Combinations like Ctrl+Shift+M work too."}</p>
-          <button type="button" className="od-secondary od-reset" onClick={() => { onSettingsChange({ shortcuts: { ...DEFAULT_SHORTCUTS } }); setShortcutNote("Shortcuts reset to defaults."); }}><RotateCcw size={15} />Reset to defaults</button>
+          <div className="md-inline-actions">
+            <p className="md-hint" role="status">{recording ? "Press the new key or combination. Esc cancels." : shortcutNote || "Click a shortcut to change it."}</p>
+            <button type="button" className="md-btn md-btn-ghost" onClick={() => { onSettingsChange({ shortcuts: { ...DEFAULT_SHORTCUTS } }); setShortcutNote("Shortcuts reset to defaults."); }}><RotateCcw size={15} />Reset</button>
+          </div>
         </>}
         {tab === "desktop" && desktopApp && <DesktopPanel />}
-        {tab === "general" && <form className="od-form" onSubmit={(event) => { event.preventDefault(); if (name.trim().length < 2) { setError("Your name needs at least 2 characters."); return; } onDisplayNameChange(name.trim()); setSaved(true); setError(""); }}>
-          <div className="od-profile-preview"><span className="od-profile-avatar">{(name.trim() || "You").slice(0, 2).toUpperCase()}</span><div><strong>{name.trim() || "Your name"}</strong><span>How you appear in meetings and chat</span></div></div>
-          <label className="od-label" htmlFor="od-profile-name">Display name</label>
-          <div className="od-inline-form"><input id="od-profile-name" className="od-input od-standalone-input" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} maxLength={32} minLength={2} required autoComplete="nickname" /><button className="od-primary" type="submit">{saved ? <Check size={17} /> : null}{saved ? "Saved" : "Save"}</button></div>
-          <p className="od-inline-hint">Your name updates the next time you join.</p>
-          <Toggle icon={<Bell size={18} />} title="Sound effects" text="Sounds for joining, leaving, mute, hands, reactions and messages." checked={settings.sounds} onChange={(sounds) => onSettingsChange({ sounds })} />
-          <p className="od-privacy-note"><ShieldCheck size={14} />Settings are saved in this browser. Nothing is recorded.</p>
+        {tab === "general" && <form className="md-form" onSubmit={(event) => { event.preventDefault(); if (name.trim().length < 2) { setError("Your name needs at least 2 characters."); return; } onDisplayNameChange(name.trim()); setSaved(true); setError(""); }}>
+          <Section title="Profile" description="How you appear in meetings and chat.">
+            <div className="md-field">
+              <label className="md-label" htmlFor="od-profile-name">Display name</label>
+              <div className="md-input-row"><input id="od-profile-name" className="md-input" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} maxLength={32} minLength={2} required autoComplete="nickname" /><button className={`md-btn ${saved ? "md-btn-done" : "md-btn-primary"}`} type="submit">{saved ? <Check size={16} /> : null}{saved ? "Saved" : "Save"}</button></div>
+            </div>
+          </Section>
+          <div className="md-rows"><Toggle title="Sound effects" text="Join, leave, mute, hands, reactions and messages." checked={settings.sounds} onChange={(sounds) => onSettingsChange({ sounds })} /></div>
+          <p className="md-hint md-with-icon"><ShieldCheck size={14} />Settings are saved in this browser. Nothing is recorded.</p>
         </form>}
-        {error ? <p className="od-error" role="alert">{error}</p> : null}
+        {error ? <p className="md-error" role="alert">{error}</p> : null}
       </div>
     </div>
   </Dialog>;
 }
 
 export function HelpDialog({ open, onOpenChange, shortcuts, enabled, onCustomize }: ControlledDialog & { shortcuts: Record<ShortcutAction, string>; enabled: boolean; onCustomize: () => void }) {
-  return <Dialog open={open} onOpenChange={onOpenChange} title="Keyboard shortcuts" description={enabled ? "Quick controls while you're in a call." : "Shortcuts are turned off in Settings."}>
-    <div className="od-shortcuts">{SHORTCUT_ACTIONS.map(({ action, label }) => <div className="od-shortcut" key={action}><span>{label}</span><span className="od-key-group">{formatCombo(shortcuts[action]).map((key) => <kbd key={key}>{key}</kbd>)}</span></div>)}
-      <div className="od-shortcut"><span>Search meetings and messages</span><span className="od-key-group"><kbd>Ctrl</kbd><kbd>K</kbd></span></div>
-      <div className="od-shortcut"><span>Close a dialog</span><span className="od-key-group"><kbd>Esc</kbd></span></div>
+  return <Dialog open={open} onOpenChange={onOpenChange} title="Keyboard shortcuts" description={enabled ? "Control a call without leaving the keyboard." : "Shortcuts are turned off. Turn them on in Settings."} size="md"
+    footerStart={<button type="button" className="md-btn md-btn-ghost" onClick={onCustomize}><Command size={15} />Customize</button>}
+    footer={<DialogClose className="md-btn md-btn-primary">Done</DialogClose>}>
+    <div className={`md-rows md-keys ${enabled ? "" : "md-disabled"}`}>{SHORTCUT_ACTIONS.map(({ action, label }) => <div className="md-row" key={action}><span className="md-row-copy"><strong>{label}</strong></span><span className="md-key-group">{formatCombo(shortcuts[action]).map((key) => <kbd key={key}>{key}</kbd>)}</span></div>)}
+      <div className="md-row"><span className="md-row-copy"><strong>Search meetings and messages</strong></span><span className="md-key-group"><kbd>Ctrl</kbd><kbd>K</kbd></span></div>
+      <div className="md-row"><span className="md-row-copy"><strong>Close a window like this one</strong></span><span className="md-key-group"><kbd>Esc</kbd></span></div>
     </div>
-    <button type="button" className="od-secondary od-reset" onClick={onCustomize}><Command size={15} />Customize shortcuts</button>
   </Dialog>;
 }
 
 const SURFACES: { value: ScreenSurface; title: string; text: string; icon: ReactNode }[] = [
-  { value: "browser", title: "A tab", text: "Best for videos and sound", icon: <PanelTop size={26} /> },
-  { value: "window", title: "A window", text: "One app, like slides or code", icon: <AppWindow size={26} /> },
-  { value: "monitor", title: "Entire screen", text: "Everything on your display", icon: <Monitor size={26} /> },
+  { value: "browser", title: "A tab", text: "Best for video and sound", icon: <PanelTop size={22} /> },
+  { value: "window", title: "A window", text: "One app, like slides", icon: <AppWindow size={22} /> },
+  { value: "monitor", title: "Entire screen", text: "Everything you see", icon: <Monitor size={22} /> },
 ];
 
 /** Asked before presenting: what to share, how sharp, and with or without sound. */
@@ -386,17 +438,15 @@ export function PresentDialog({ open, onOpenChange, settings, onPresent }: Contr
   useEffect(() => { if (open) { setSurface(settings.screenSurface); setQuality(settings.screenQuality); setAudio(settings.screenAudio); } }, [open, settings.screenSurface, settings.screenQuality, settings.screenAudio]);
   const audioHint = !audio ? "Only your screen is shared." : surface === "browser" ? "The tab’s sound is shared too." : surface === "monitor" ? "Your computer’s sound is shared where the browser allows it (Windows and ChromeOS)." : "Most browsers can’t share a window’s sound. Pick a tab for sound.";
 
-  return <Dialog open={open} onOpenChange={onOpenChange} title="Present your screen" description="Choose what to share. Your browser will ask you to pick it next." className="od-present-dialog">
-    <div className="od-surfaces" role="radiogroup" aria-label="What to share">{SURFACES.map((item) => <button key={item.value} type="button" role="radio" aria-checked={surface === item.value} className={surface === item.value ? "od-surface-on" : ""} onClick={() => setSurface(item.value)}>
-      <span className="od-surface-art">{item.icon}</span><strong>{item.title}</strong><small>{item.text}</small>
+  return <Dialog open={open} onOpenChange={onOpenChange} title="Present" description="Choose what to share. Your browser asks you to pick it next." size="md"
+    footer={<><DialogClose className="md-btn md-btn-ghost">Cancel</DialogClose><button type="button" className="md-btn md-btn-primary" onClick={() => onPresent({ surface, quality, audio })}><MonitorUp size={16} />Start presenting</button></>}>
+    <div className="md-surfaces" role="radiogroup" aria-label="What to share">{SURFACES.map((item) => <button key={item.value} type="button" role="radio" aria-checked={surface === item.value} onClick={() => setSurface(item.value)}>
+      <span className="md-surface-art">{item.icon}</span><strong>{item.title}</strong><small>{item.text}</small>
     </button>)}</div>
-    <h3 className="od-section-title">Optimize for</h3>
-    <Choice label="Screen share quality" value={quality} options={SCREEN_OPTIONS} onChange={setQuality} />
-    <Toggle icon={<Volume2 size={18} />} title="Share audio" text={audioHint} checked={audio} onChange={setAudio} />
-    <div className="od-present-actions">
-      <button type="button" className="od-secondary od-plain" onClick={() => onOpenChange(false)}>Cancel</button>
-      <button type="button" className="od-primary" onClick={() => onPresent({ surface, quality, audio })}><MonitorUp size={18} />Present</button>
-    </div>
+    <Section title="Optimize for">
+      <Choice label="Screen share quality" value={quality} options={SCREEN_OPTIONS} onChange={setQuality} segmented />
+    </Section>
+    <div className="md-rows"><Toggle title="Share audio" text={audioHint} checked={audio} onChange={setAudio} /></div>
   </Dialog>;
 }
 
@@ -441,29 +491,30 @@ function DesktopPanel() {
     return () => window.removeEventListener("keydown", capture, true);
   }, [recording, value, save]);
 
-  if (!value) return <p className="od-inline-hint">{error || "Loading desktop settings…"}</p>;
+  if (!value) return <p className="md-hint">{error || "Loading desktop settings…"}</p>;
 
   // Use each system's own words: tray vs menu bar, "Start with Windows" vs "Open at login".
   const mac = platform === "macos";
   const system = mac ? "macOS" : platform === "linux" ? "Linux" : "Windows";
   const trayPlace = mac ? "in the menu bar" : platform === "linux" ? "in the system tray" : "in the tray next to the clock";
 
-  const keyButton = (kind: "mute" | "talk", accelerator: string | null, label: string) => <button type="button" className={`od-key-button ${recording === kind ? "od-recording" : ""}`} aria-label={`Change ${label}`} onClick={() => { setError(""); setSaved(""); setRecording(recording === kind ? null : kind); }}>
+  const keyButton = (kind: "mute" | "talk", accelerator: string | null, label: string) => <button type="button" className={`md-key-button ${recording === kind ? "md-recording" : ""}`} aria-label={`Change ${label}`} onClick={() => { setError(""); setSaved(""); setRecording(recording === kind ? null : kind); }}>
     {recording === kind ? <em>Press keys…</em> : accelerator ? formatAccelerator(accelerator).map((key) => <kbd key={key}>{key}</kbd>) : <em>Not set</em>}
   </button>;
 
   return <>
-    <h3 className="od-section-title od-first"><Keyboard size={16} />Shortcuts that work everywhere</h3>
-    <p className="od-inline-hint">These work even when Meetlane is in the background, for example while you’re in a game.</p>
-    <div className="od-shortcut-list">
-      <div className="od-shortcut-row"><span>Mute or unmute</span>{keyButton("mute", value.muteShortcut, "mute shortcut")}</div>
-      <div className="od-shortcut-row"><span>Push to talk (hold)</span><span className="od-key-group">{keyButton("talk", value.pushToTalkShortcut, "push-to-talk shortcut")}{value.pushToTalkShortcut && <button type="button" className="od-link-button" onClick={() => void save({ ...value, pushToTalkShortcut: null }, "Push to talk turned off.")}>Turn off</button>}</span></div>
+    <Section title="Shortcuts that work everywhere" description="They work even when Meetlane is in the background, for example during a game.">
+      <div className="md-rows md-keys">
+        <div className="md-row"><span className="md-row-copy"><strong>Mute or unmute</strong></span>{keyButton("mute", value.muteShortcut, "mute shortcut")}</div>
+        <div className="md-row"><span className="md-row-copy"><strong>Push to talk</strong><small>{value.pushToTalkShortcut ? "Hold to speak" : "Stay muted and hold keys to speak"}</small></span><span className="md-key-group">{value.pushToTalkShortcut && <button type="button" className="md-link" onClick={() => void save({ ...value, pushToTalkShortcut: null }, "Push to talk turned off.")}>Turn off</button>}{keyButton("talk", value.pushToTalkShortcut, "push-to-talk shortcut")}</span></div>
+      </div>
+    </Section>
+    <div className="md-rows">
+      <Toggle title="Keep running when closed" text={`Closing the window keeps Meetlane ${trayPlace}.`} checked={value.closeToTray} onChange={(closeToTray) => void save({ ...value, closeToTray }, "")} />
+      <Toggle title={platform === "windows" ? "Start with Windows" : "Open at login"} text={`Opens quietly ${trayPlace} when you sign in.`} checked={value.startWithSystem} onChange={(startWithSystem) => void save({ ...value, startWithSystem }, "")} />
+      <Toggle title={`${system} notifications`} text="When someone joins, knocks, raises a hand or messages while Meetlane is in the background." checked={value.notifications} onChange={(notifications) => void save({ ...value, notifications }, "")} />
     </div>
-    {!value.pushToTalkShortcut && <p className="od-inline-hint">Push to talk: stay muted and hold the keys to speak, like a walkie-talkie.</p>}
-    <Toggle icon={<PanelTop size={18} />} title="Keep running when closed" text={`Closing the window keeps Meetlane ${trayPlace}.`} checked={value.closeToTray} onChange={(closeToTray) => void save({ ...value, closeToTray }, "")} />
-    <Toggle icon={<Zap size={18} />} title={platform === "windows" ? "Start with Windows" : "Open at login"} text={`Opens quietly ${trayPlace} when you sign in.`} checked={value.startWithSystem} onChange={(startWithSystem) => void save({ ...value, startWithSystem }, "")} />
-    <Toggle icon={<Bell size={18} />} title={`${system} notifications`} text="When someone joins, knocks, raises a hand or messages while Meetlane is in the background." checked={value.notifications} onChange={(notifications) => void save({ ...value, notifications }, "")} />
-    {error ? <p className="od-error" role="alert">{error}</p> : saved ? <p className="od-inline-hint" role="status">{saved}</p> : null}
-    {version && <p className="od-privacy-note"><ShieldCheck size={14} />Meetlane for {system} {version}</p>}
+    {error ? <p className="md-error" role="alert">{error}</p> : saved ? <p className="md-hint" role="status">{saved}</p> : null}
+    {version && <p className="md-hint md-with-icon"><ShieldCheck size={14} />Meetlane for {system} {version}</p>}
   </>;
 }
