@@ -171,9 +171,9 @@ export function ControlBar(props: {
         <Tip label="Video settings"><button className="split-caret" aria-label="Video settings" onClick={props.onVideoSettings}><ChevronUp size={18} /></button></Tip>
         <Tip label={tip(props.cameraEnabled ? "Turn off camera" : "Turn on camera", "camera")}><button className="round-control" aria-pressed={!props.cameraEnabled} aria-label={props.cameraEnabled ? "Turn off camera" : "Turn on camera"} onClick={props.onCamera}>{props.cameraEnabled ? <Video size={21} /> : <VideoOff size={21} />}</button></Tip>
       </div>
-      <Tip label={tip(soundOff ? "Turn on sound" : "Turn off sound", "sound")}><button className={cn("round-control", soundOff && "is-off")} aria-pressed={soundOff} aria-label={soundOff ? "Turn on sound" : "Turn off sound"} onClick={props.onSound}>{soundOff ? <HeadphoneOff size={21} /> : <Headphones size={21} />}</button></Tip>
+      <Tip label={tip(soundOff ? "Turn on sound" : "Turn off sound", "sound")}><button className={cn("round-control desktop-control", soundOff && "is-off")} aria-pressed={soundOff} aria-label={soundOff ? "Turn on sound" : "Turn off sound"} onClick={props.onSound}>{soundOff ? <HeadphoneOff size={21} /> : <Headphones size={21} />}</button></Tip>
       <Tip label={tip("Send a reaction", "reactions")}><button className={cn("round-control", trayOpen && "is-active")} aria-pressed={trayOpen} aria-label="Send a reaction" onClick={props.onTray}><Smile size={21} /></button></Tip>
-      <Tip label={tip(props.screenSharing ? "Stop presenting" : "Present now", "present")}><button className={cn("round-control", props.screenSharing && "is-active")} aria-pressed={props.screenSharing} aria-label={props.screenSharing ? "Stop presenting" : "Present now"} onClick={props.onPresent}><MonitorUp size={21} /></button></Tip>
+      <Tip label={tip(props.screenSharing ? "Stop presenting" : "Present now", "present")}><button className={cn("round-control present-control", props.screenSharing && "is-active")} aria-pressed={props.screenSharing} aria-label={props.screenSharing ? "Stop presenting" : "Present now"} onClick={props.onPresent}><MonitorUp size={21} /></button></Tip>
       <Tip label={tip(props.handRaised ? "Lower hand" : "Raise hand", "hand")}><button className={cn("round-control", props.handRaised && "is-active")} aria-pressed={props.handRaised} aria-label={props.handRaised ? "Lower hand" : "Raise hand"} onClick={props.onHand}><Hand size={21} /></button></Tip>
       <div className="more-wrap">
         <Tip label="More options"><button className={cn("round-control", menuOpen && "is-pressed")} aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><MoreVertical size={21} /></button></Tip>
@@ -181,15 +181,17 @@ export function ControlBar(props: {
           <button role="menuitem" className="mobile-only" onClick={menu(() => props.onPanel("people"))}><Users size={19} />People<span className="menu-badge">{props.participantCount}</span></button>
           <button role="menuitem" className="mobile-only" onClick={menu(() => props.onPanel("chat"))}><MessageSquareText size={19} />In-call messages{props.unread > 0 && <span className="menu-badge">{props.unread}</span>}</button>
           <button role="menuitem" className="mobile-only" onClick={menu(() => props.onPanel("info"))}><Info size={19} />Meeting details</button>
+          <button role="menuitem" className="mobile-only" onClick={menu(props.onSound)}>{soundOff ? <Headphones size={19} /> : <HeadphoneOff size={19} />}{soundOff ? "Turn on sound" : "Turn off sound"}</button>
+          <span className="menu-divider mobile-only" />
           <button role="menuitem" onClick={menu(() => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); else void document.documentElement.requestFullscreen?.().catch(() => {}); })}>{fullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}{fullscreen ? "Exit full screen" : "Full screen"}</button>
           {props.miniWindow !== undefined && props.onMiniWindow && <button role="menuitem" onClick={menu(props.onMiniWindow)}><PictureInPicture2 size={19} />{props.miniWindow ? "Back to full window" : "Mini window (always on top)"}</button>}
           <button role="menuitem" onClick={menu(props.onSaved)}><Bookmark size={19} />Saved messages{props.savedCount > 0 && <span className="menu-badge">{props.savedCount}</span>}</button>
           <span className="menu-divider" />
           <button role="menuitem" onClick={menu(props.onSettings)}><Settings2 size={19} />Settings</button>
-          <button role="menuitem" onClick={menu(props.onHelp)}><Keyboard size={19} />Keyboard shortcuts</button>
+          <button role="menuitem" className="keyboard-only" onClick={menu(props.onHelp)}><Keyboard size={19} />Keyboard shortcuts</button>
         </div>}
       </div>
-      <Tip label="Leave call"><button className="leave-control" aria-label="Leave call" onClick={props.onLeave}><PhoneOff size={22} /></button></Tip>
+      <Tip label="Leave call"><button className="leave-control" aria-label="Leave call" onClick={props.onLeave}><PhoneOff size={20} /><span className="leave-label">Leave</span></button></Tip>
     </div>
     <div className="control-side">
       <Tip label="Meeting details"><button className={cn("side-control", props.panel === "info" && "is-active")} aria-pressed={props.panel === "info"} aria-label="Meeting details" onClick={() => props.onPanel("info")}><Info size={22} /></button></Tip>

@@ -252,3 +252,135 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
   .prejoin-waiting { background: var(--brand-tint); }
   .left-rating { flex-wrap: wrap; }
 }
+
+/* ──────────────────────────────── Meeting room ──────────────────────────────── */
+.in-call {
+  --page: var(--room);
+  --surface: #1F2539;
+  --soft: #262C44;
+  --line: #2A3150;
+  --outline: #4A5274;
+  --ink: #E6E9F4;
+  --muted: #9BA3BE;
+  --accent: #8C92FF;
+  --accent-hover: #A5AAFF;
+  --accent-text: #0B1028;
+  --accent-soft: #3E46F42e;
+  --danger: #F87171;
+  --ctrl: #2A3150;
+  --ctrl-hover: #343C5E;
+  background: var(--room);
+}
+.in-call h1, .in-call h2, .in-call h3 { color: inherit; }
+.in-call .meet-main { padding: 14px 14px 0; gap: 14px; }
+
+/* Tiles: flat, the person's colour only on their avatar. */
+.tile { border-radius: 16px; background: var(--room-tile); animation-duration: .35s; }
+.tile::after { box-shadow: inset 0 0 0 2px #8C92FF; }
+.tile.is-speaking { box-shadow: none; }
+.tile.is-speaking .tile-name::before { width: 6px; height: 6px; background: #8C92FF; box-shadow: none; animation: none; }
+.tile.has-hand::after { box-shadow: inset 0 0 0 2px #FBBF24; }
+.tile-ring { background: #6D74FF; }
+.tile-ring-outer { background: var(--brand); }
+.tile-avatar-wrap::before, .tile-avatar-wrap::after { border-color: #8C92FF; }
+.tile-avatar { box-shadow: 0 0 0 6px #ffffff0d; font-weight: 600; }
+.tile-name { left: 12px; right: auto; max-width: calc(100% - 64px); bottom: 12px; gap: 6px; padding: 4px 9px; border-radius: 8px; background: #101321a6; font-size: 13px; font-weight: 600; text-shadow: none; }
+.tile.is-compact .tile-name { left: 8px; bottom: 8px; padding: 2px 7px; font-size: 11.5px; }
+.tile-muted, .speaking-bars { background: #101321b3; }
+.speaking-bars.is-active { background: var(--brand); box-shadow: none; }
+.tile-hand { background: #FBBF24; color: var(--navy); }
+.tile-signal { color: #F87171; }
+.tile-actions { border-radius: 12px; background: #101321d9; }
+.tile.is-floating { border: 1px solid #ffffff1a; border-radius: 14px; box-shadow: 0 16px 40px -12px #000000b3; }
+.tile-more { color: var(--muted); }
+
+.presentation { border-radius: 16px; }
+.presentation-label, .presentation-actions button { border-radius: 10px; background: #101321cc; }
+.presenting-card { border: 1px solid #ffffff14; border-radius: 20px; background: #1B2033f2; }
+.presenting-card strong { font-weight: 600; }
+.presenting-icon { background: var(--brand); color: #fff; animation: none; }
+.pill-button.danger { background: var(--danger); color: var(--navy); }
+.pill-button.ghost { background: #ffffff14; color: #E6E9F4; }
+
+.stage-banner { border: 1px solid #ffffff14; border-radius: 14px; background: #1F2539; }
+.stage-banner button { border-radius: 10px; background: var(--brand); color: #fff; font-weight: 600; }
+.stage-banner button:hover { background: var(--brand-hover); }
+.banner-spinner { border-color: #8C92FF55; border-top-color: #8C92FF; }
+.reaction-name { background: #fff; color: var(--navy); font-weight: 600; }
+
+/* White cards on the dark stage (meeting ready, someone knocking). */
+.ready-card, .admit-card { border-radius: 18px; background: #fff; color: var(--navy); box-shadow: 0 24px 48px -16px #000000b3; --muted: var(--slate); --accent: var(--brand); --accent-text: #fff; --accent-hover: var(--brand-hover); --soft: #F4F6FB; --line: #E2E6F0; --ink: var(--navy); }
+.ready-card h2 { font-size: 18px; font-weight: 600; color: var(--navy); }
+.ready-card p { color: var(--slate); }
+.ready-link { border-radius: 10px; background: #F4F6FB; }
+.admit-icon { background: var(--brand-tint); color: var(--brand); }
+.admit-copy strong { font-weight: 600; }
+.admit-copy span { color: var(--slate); }
+
+/* ── Control bar ── */
+.control-bar { height: 76px; margin-top: 14px; padding: 0 18px; background: var(--room-bar); border-top: 1px solid #ffffff0d; animation-duration: .4s; }
+.control-details { gap: 12px; color: var(--ink); font-size: 15px; font-weight: 500; }
+.control-details > span:first-child { color: var(--muted); font-weight: 400; }
+.control-divider { background: #ffffff26; }
+.control-center { gap: 8px; }
+.round-control { width: 46px; height: 46px; border-radius: 50%; background: var(--ctrl); color: #E6E9F4; }
+.round-control:hover { background: var(--ctrl-hover); }
+.round-control:hover svg { transform: none; }
+.round-control.is-off { border-radius: 50%; background: #F871712e; color: #FCA5A5; }
+.round-control.is-off:hover { background: #F8717140; }
+.round-control.is-active, .round-control.is-pressed { border-radius: 50%; background: var(--brand); color: #fff; }
+.round-control.is-active:hover, .round-control.is-pressed:hover { background: var(--brand-hover); }
+.round-control:focus-visible, .leave-control:focus-visible, .side-control:focus-visible, .split-caret:focus-visible { outline: 2px solid #8C92FF; outline-offset: 2px; }
+.split-control { border-radius: 24px; background: #232945; }
+.split-control .round-control { background: var(--ctrl); }
+.split-control.is-off { background: #F871711f; }
+.split-control.is-off .round-control { background: #F871712e; color: #FCA5A5; }
+.split-control.is-off .round-control:hover { background: #F8717140; }
+.split-caret { width: 28px; height: 46px; color: var(--muted); }
+.split-caret:hover { background: #ffffff0f; color: #E6E9F4; }
+.leave-control { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 46px; margin-left: 6px; padding: 0 18px 0 16px; border-radius: 23px; background: var(--danger, #DC2626); background: #DC2626; color: #fff; font-size: 14.5px; font-weight: 600; }
+.leave-control:hover { background: #E54848; box-shadow: none; }
+.leave-control:hover svg { animation: none; }
+.side-control { width: 44px; height: 44px; border-radius: 12px; color: #C9CEE0; }
+.side-control:hover { background: #ffffff0f; color: #fff; }
+.side-control.is-active { background: #3E46F433; color: #A5AAFF; }
+.side-badge { top: 2px; right: 0; background: #3A4263; font-weight: 600; }
+.side-badge.is-waiting { background: var(--brand); }
+.side-dot { background: #8C92FF; box-shadow: 0 0 0 2px var(--room-bar); }
+
+.call-menu, .reaction-tray { border: 1px solid #ffffff14; background: #1F2539; box-shadow: 0 24px 48px -16px #000000cc; }
+.call-menu { bottom: 58px; padding: 6px; border-radius: 16px; }
+.call-menu button { gap: 14px; padding: 10px 12px; border-radius: 10px; color: #E6E9F4; }
+.call-menu button:hover { background: #ffffff0f; }
+.call-menu button svg { color: #A5AAFF; }
+.menu-badge { background: #3A4263; font-weight: 600; }
+.menu-divider { margin: 6px 4px; background: #ffffff14; }
+.reaction-tray { bottom: 86px; border-radius: 18px; }
+.reaction-tray button { border-radius: 12px; }
+.reaction-tray button:hover { transform: translateY(-2px); background: #ffffff0f; }
+
+/* Panels beside the stage share the bar's colour. */
+.in-call .side-panel { background: var(--room-bar); border: 1px solid #ffffff0d; }
+
+@media (max-width: 1100px) {
+  .leave-label { display: none; }
+  .leave-control { padding: 0; width: 60px; justify-content: center; }
+}
+/* ── Phones: full-bleed stage, one row of big controls ── */
+@media (max-width: 700px) {
+  .in-call .meet-main { padding: 8px 8px 0; }
+  .control-bar { height: auto; margin-top: 8px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); border-top: 0; border-radius: 22px 22px 0 0; animation: none; }
+  .control-center { width: 100%; justify-content: space-between; gap: 6px; }
+  .round-control, .split-control .round-control { width: 48px; height: 48px; }
+  .split-control { background: transparent; }
+  .split-control.is-off { background: transparent; }
+  .desktop-control, .present-control, .keyboard-only { display: none !important; }
+  .leave-control { width: 64px; height: 48px; margin-left: 0; border-radius: 24px; }
+  .call-menu { right: -64px; left: auto; margin-left: 0; bottom: 60px; min-width: 250px; }
+  /* You: a small portrait tile in the corner, like a phone call. */
+  .tile.is-floating { top: 10px; right: 10px; bottom: auto; width: 96px; aspect-ratio: 3 / 4; border-radius: 14px; }
+  .tile.is-floating .tile-name { display: none; }
+  .tile-grid { --gap: 8px; }
+  .tile { border-radius: 14px; }
+  .reaction-tray { bottom: 84px; }
+}
