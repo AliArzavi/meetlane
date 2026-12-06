@@ -34,13 +34,6 @@ export function RoomPreview() {
   </div>;
 }
 
-/** The three things Meetlane promises, shown along the bottom of the hero. */
-const HERO_POINTS = [
-  { icon: Video, title: "HD video and voice", text: "Sharp video and clear audio, with noise filtering tuned for talking." },
-  { icon: MonitorUp, title: "Present in one click", text: "Share a tab, a window or your whole screen, with sound." },
-  { icon: ShieldCheck, title: "Private by default", text: "Calls are encrypted in transit and never recorded." },
-];
-
 interface MeetingLobbyProps {
   rooms: OrbitRoom[];
   preview: boolean;
@@ -92,6 +85,8 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
   return <div className="home">
     <section className="home-hero" aria-labelledby="lobby-title">
       <div className="home-start">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG, no resizing needed */}
+        <img className="home-illustration" src="/illustrations/meeting.svg" alt="" width={480} height={300} />
         <h1 id="lobby-title">Video meetings that just work.</h1>
         <p className="home-lead">Start a meeting in one click and share the link. Clear voice, sharp video and screen sharing, right in your browser.</p>
         <div className="home-actions">
@@ -116,14 +111,6 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
         {startupError && <div className="entry-error" role="alert">{startupError} <button className="pill-button text" onClick={onRetry}>Retry</button></div>}
         {ready && preview && <p className="home-note"><ShieldCheck size={16} />Local preview: meetings stay in this browser.</p>}
       </div>
-      <div className="home-art" aria-hidden="true">
-        <svg className="home-mark" viewBox="-1.5 0 101 62">
-          <rect width="78" height="62" rx="15" fill="currentColor" />
-          <path d="M76 18 98 8v46L76 44Z" fill="currentColor" stroke="currentColor" strokeWidth="6" strokeLinejoin="round" />
-          <path className="home-mark-m" d="M13.5 49.6V27L27.6 17 39 24.6 50.4 17l14.1 10v22.6H54.9V32l-4.5-3.1L39 36.4l-11.4-7.5-4.5 3.1v17.6Z" fill="#fff" stroke="#fff" strokeWidth="1.2" strokeLinejoin="round" />
-        </svg>
-      </div>
-      <ul className="home-points">{HERO_POINTS.map(({ icon: Icon, title, text }) => <li key={title}><Icon size={20} /><strong>{title}</strong><span>{text}</span></li>)}</ul>
     </section>
 
     <section className="home-meetings" aria-labelledby="meetings-title">

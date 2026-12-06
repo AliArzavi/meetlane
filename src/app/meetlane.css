@@ -39,28 +39,14 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
 .view-home .view-frame > .home { margin: 0 auto; }
 .home { width: 100%; max-width: 1200px; display: flex; flex-direction: column; gap: 48px; padding-bottom: 24px; }
 
-/* Hero: one bordered frame. Copy on the left, the logo as a supergraphic on the right,
-   three plain points along the bottom, all divided by hairlines. */
-.home-hero {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); margin-top: clamp(8px, 2vh, 24px);
-  border: 1px solid var(--line); border-radius: 28px; background: #fff; overflow: hidden;
-}
-.home-start { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; padding: clamp(40px, 6vw, 80px) clamp(28px, 5vw, 72px); }
-.home-start h1 { max-width: 11ch; margin: 0; font-size: clamp(46px, 5.8vw, 84px); font-weight: 600; line-height: .96; letter-spacing: -.05em; text-wrap: balance; }
-.home-lead { max-width: 40ch; margin: 24px 0 36px; color: var(--slate); font-size: clamp(17px, 1.35vw, 19px); line-height: 1.55; }
-.home-art { position: relative; min-height: 440px; overflow: hidden; border-left: 1px solid var(--line); background: var(--brand-tint); color: var(--brand); }
-.home-mark { position: absolute; top: 50%; left: 14%; width: 112%; height: auto; transform: translateY(-50%); animation: mark-in 1s .1s var(--ease) both; }
-.home-mark-m { animation: mark-m-in .9s .45s var(--ease) both; }
-@keyframes mark-in { from { opacity: 0; transform: translate(6%, -50%); } }
-@keyframes mark-m-in { from { opacity: 0; transform: translateY(6px); } }
-.home-points { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); text-align: left; }
-.home-points li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; padding: 26px clamp(20px, 3vw, 36px); }
-.home-points li + li { border-left: 1px solid var(--line); }
-.home-points svg { color: var(--brand); }
-.home-points strong { color: var(--navy); font-size: 15.5px; font-weight: 600; }
-.home-points span { grid-column: 2; color: var(--slate); font-size: 14px; line-height: 1.5; }
+/* Hero: an illustration, then headline, text and actions, all centred on white. */
+.home-hero { display: flex; flex-direction: column; align-items: center; padding: clamp(8px, 3vh, 40px) 0 clamp(24px, 4vh, 48px); text-align: center; }
+.home-start { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.home-illustration { display: block; width: min(440px, 88vw); height: auto; margin-bottom: clamp(20px, 3vh, 32px); animation: rise-in .7s var(--ease) both; }
+.home-start h1 { max-width: 14ch; margin: 0; font-size: clamp(38px, 4.6vw, 60px); font-weight: 600; line-height: 1.04; letter-spacing: -.04em; text-wrap: balance; }
+.home-lead { max-width: 46ch; margin: 18px auto 32px; color: var(--slate); font-size: clamp(16px, 1.3vw, 18px); line-height: 1.55; text-wrap: pretty; }
 
-.home-actions { position: relative; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.home-actions { position: relative; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .new-meeting-wrap { position: relative; }
 .btn-new {
   display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 16px 0 20px; border-radius: 14px;
@@ -93,7 +79,7 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
 .join-button:hover:not(:disabled) { background: #3e46f414; }
 .join-button:disabled { opacity: 1; }
 
-.home-note { display: flex; align-items: center; gap: 8px; margin: 22px 0 0; color: var(--slate); font-size: 14px; }
+.home-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 22px 0 0; color: var(--slate); font-size: 14px; }
 .home-note svg { color: var(--brand); }
 
 /* A still of the meeting room, in the room's own colours (download page). */
@@ -136,11 +122,6 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
 .meetings-empty p { margin: 0; }
 
 /* ── Smaller screens ── */
-@media (max-width: 1100px) {
-  .home-hero { grid-template-columns: minmax(0, 1fr); }
-  .home-art { min-height: 280px; border-left: 0; border-top: 1px solid var(--line); }
-  .home-mark { left: auto; right: -14%; width: auto; height: 72%; }
-}
 @media (max-width: 980px) {
   .room-preview { max-width: 560px; }
 }
@@ -151,19 +132,10 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
   .header-clock { display: none; }
   .view-home .meet-main { padding: 4px 12px 24px; }
   .home { gap: 32px; }
-  .home-hero { grid-template-columns: minmax(0, 1fr); margin-top: 4px; border-radius: 24px; }
-  .home-start { padding: 36px 22px 30px; }
-  .home-start h1 { font-size: clamp(40px, 12vw, 52px); }
-  .home-lead { margin: 18px 0 28px; font-size: 16px; }
-  .home-actions { width: 100%; }
-  .home-art { min-height: 200px; border-left: 0; border-top: 1px solid var(--line); }
-  .home-art { min-height: 180px; }
-  .home-mark { left: 30%; right: auto; height: 80%; }
-  .home-points { grid-template-columns: minmax(0, 1fr); }
-  .home-points li { padding: 20px 22px; }
-  .home-points li + li { border-left: 0; border-top: 1px solid var(--line); }
-  .home-start h1 { font-size: clamp(40px, 12vw, 52px); }
-  .home-lead { margin: 18px auto 28px; font-size: 16px; }
+  .home-hero { padding: 4px 0 8px; }
+  .home-illustration { width: min(340px, 92vw); margin-bottom: 18px; }
+  .home-start h1 { font-size: clamp(34px, 10vw, 42px); }
+  .home-lead { margin: 14px auto 26px; font-size: 16px; }
   .home-actions { width: 100%; }
   .home-actions { flex-direction: column; align-items: stretch; }
   .btn-new { width: 100%; justify-content: center; padding: 0 20px; }
@@ -187,7 +159,7 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
 }
 @media (prefers-reduced-motion: reduce) {
   .rp-ring::after { animation: none; opacity: .6; }
-  .home-mark, .home-mark-m { animation: none; }
+  .home-illustration { animation: none; }
 }
 
 /* ──────────────────────────────── Pre-join ──────────────────────────────── */

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" fill="none" stroke="#0B1028" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- ground -->
+  <path d="M48 287h132M296 287h140"/>
+  <!-- shapes -->
+  <rect x="94" y="46" width="34" height="34" rx="9" transform="rotate(45 111 63)" fill="#FBBF24"/>
+  <circle cx="58" cy="150" r="9" fill="#C7CBFF"/>
+  <circle cx="430" cy="196" r="6" fill="#F9A8D4"/>
+  <!-- call card -->
+  <rect x="150" y="62" width="196" height="132" rx="16" fill="#EEF0FF"/>
+  <circle cx="167" cy="79" r="2.6" fill="#0B1028" stroke="none"/><circle cx="177" cy="79" r="2.6" fill="#0B1028" stroke="none"/><circle cx="187" cy="79" r="2.6" fill="#0B1028" stroke="none"/>
+  <rect x="164" y="92" width="94" height="86" rx="12" fill="#3E46F4"/>
+  <circle cx="211" cy="124" r="13" fill="#fff"/>
+  <path d="M188 172c2-16 12-24 23-24s21 8 23 24" fill="#fff"/>
+  <path d="M272 106h52M272 122h38M272 138h46"/>
+  <rect x="272" y="154" width="54" height="20" rx="10" fill="#0B1028"/>
+  <!-- microphone -->
+  <g transform="rotate(-16 246 250)">
+    <rect x="232" y="204" width="28" height="50" rx="14" fill="#C7CBFF"/>
+    <path d="M238 222h16M238 232h16M238 242h16" stroke-width="2"/>
+    <path d="M224 238c0 14 10 24 22 24s22-10 22-24"/>
+    <path d="M246 262v18"/>
+  </g>
+  <path d="M226 287h48"/>
+  <!-- person A: holding a phone -->
+  <path d="M104 214 98 281M120 214l6 67" stroke="#0B1028" stroke-width="14"/>
+  <path d="M104 214 98 281M120 214l6 67" stroke="#C7CBFF" stroke-width="9"/>
+  <rect x="84" y="279" width="20" height="8" rx="4" fill="#0B1028"/><rect x="120" y="279" width="20" height="8" rx="4" fill="#0B1028"/>
+  <path d="M92 158c0-8 6-12 12-12h16c6 0 12 4 12 12l-4 62H96z" fill="#FBBF24"/>
+  <path d="M95 162 88 208" stroke="#0B1028" stroke-width="12"/><path d="M95 162 88 208" stroke="#C68642" stroke-width="7"/>
+  <path d="M128 162l16 22 10-26" stroke="#0B1028" stroke-width="12"/><path d="M128 162l16 22 10-26" stroke="#C68642" stroke-width="7"/>
+  <rect x="148" y="128" width="15" height="25" rx="3.5" fill="#0B1028" transform="rotate(12 155 140)"/><rect x="151" y="132" width="9" height="15" rx="1.5" fill="#3E46F4" stroke="none" transform="rotate(12 155 140)"/>
+  <path d="M106 140v8h10v-8" fill="#C68642"/>
+  <circle cx="111" cy="126" r="15" fill="#C68642"/>
+  <path d="M96 124c0-10 7-16 15-16s15 6 15 14c-6-1-11-4-14-8-3 5-9 9-16 10z" fill="#0B1028"/>
+  <circle cx="111" cy="104" r="8" fill="#0B1028"/>
+  <!-- person B: waving -->
+  <path d="M362 214l-12 67M378 214l14 66" stroke="#0B1028" stroke-width="14"/>
+  <path d="M362 214l-12 67M378 214l14 66" stroke="#fff" stroke-width="9"/>
+  <rect x="336" y="279" width="20" height="8" rx="4" fill="#0B1028"/><rect x="386" y="278" width="20" height="8" rx="4" fill="#0B1028" transform="rotate(8 396 282)"/>
+  <path d="M352 160c0-8 6-12 12-12h14c6 0 12 4 12 12l-2 60h-34z" fill="#3E46F4"/>
+  <path d="M356 164l-8 44" stroke="#0B1028" stroke-width="12"/><path d="M356 164l-8 44" stroke="#8D5524" stroke-width="7"/>
+  <path d="M386 162l14-30 2-14" stroke="#0B1028" stroke-width="12"/><path d="M386 162l14-30 2-14" stroke="#8D5524" stroke-width="7"/>
+  <path d="M396 112l-2-8M402 110v-9M408 112l3-7" stroke-width="2.2"/>
+  <path d="M365 142v8h10v-8" fill="#8D5524"/>
+  <circle cx="370" cy="128" r="15" fill="#8D5524"/>
+  <path d="M355 126c-1-11 6-18 15-18 9 0 16 6 15 16-5-4-11-6-17-5-6 1-10 4-13 7z" fill="#0B1028"/>
+  <!-- chat bubble -->
+  <path d="M414 66h36a10 10 0 0 1 10 10v14a10 10 0 0 1-10 10h-22l-10 9v-9h-4a10 10 0 0 1-10-10V76a10 10 0 0 1 10-10z" fill="#fff"/>
+  <circle cx="422" cy="83" r="2.6" fill="#0B1028" stroke="none"/><circle cx="432" cy="83" r="2.6" fill="#0B1028" stroke="none"/><circle cx="442" cy="83" r="2.6" fill="#0B1028" stroke="none"/>
+</svg>

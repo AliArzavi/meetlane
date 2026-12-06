@@ -1,7 +1,7 @@
 <!--
   Source of public/og.png (the 1200x630 link preview image).
   To update it: copy the Instrument Sans latin .woff2 from out/_next/static/media (after
-  `npm run build:preview`) next to this file as instrument.woff2, serve the folder, then run
+  `npm run build:preview`) next to this file as instrument.woff2 (and public/illustrations/meeting.svg), serve the folder, then run
   msedge --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --screenshot=og.png <url>/og-image.html
 -->
 <!doctype html>
@@ -11,12 +11,11 @@
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 1200px; height: 630px; overflow: hidden; }
 body { position: relative; background: #fff; color: #0B1028; font-family: "Instrument Sans", sans-serif; -webkit-font-smoothing: antialiased; }
-.art { position: absolute; top: 0; right: 0; bottom: 0; width: 440px; overflow: hidden; border-left: 1px solid #E2E6F0; background: #EEF0FF; color: #3E46F4; }
-.art svg { position: absolute; top: 50%; left: 64px; height: 300px; transform: translateY(-50%); }
 .logo { position: absolute; left: 80px; top: 72px; display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 700; letter-spacing: -.03em; }
 .logo svg { width: 54px; height: 33px; }
-h1 { position: absolute; left: 76px; top: 190px; font-size: 92px; font-weight: 600; line-height: .96; letter-spacing: -.05em; }
-p { position: absolute; left: 80px; bottom: 72px; color: #56617A; font-size: 26px; }
+h1 { position: absolute; left: 76px; top: 196px; font-size: 78px; font-weight: 600; line-height: 1; letter-spacing: -.045em; }
+p { position: absolute; left: 80px; top: 386px; color: #56617A; font-size: 26px; line-height: 1.4; }
+.illo { position: absolute; right: 40px; top: 120px; width: 600px; }
 </style></head>
 <body>
   <div class="logo">
@@ -24,8 +23,6 @@ p { position: absolute; left: 80px; bottom: 72px; color: #56617A; font-size: 26p
     Meetlane
   </div>
   <h1>Video meetings<br>that just work.</h1>
-  <p>Start in one click. Nothing to install.</p>
-  <div class="art">
-    <svg viewBox="-1.5 0 101 62"><rect width="78" height="62" rx="15" fill="currentColor"/><path d="M76 18 98 8v46L76 44Z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M13.5 49.6V27L27.6 17 39 24.6 50.4 17l14.1 10v22.6H54.9V32l-4.5-3.1L39 36.4l-11.4-7.5-4.5 3.1v17.6Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>
-  </div>
+  <p>Start in one click.<br>Nothing to install.</p>
+  <img class="illo" src="meeting.svg" alt="">
 </body></html>
