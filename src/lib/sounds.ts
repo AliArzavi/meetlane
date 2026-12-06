@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * Meetlane interface sounds: one or two soft piano notes each.
+ * Meetlane interface sounds: one or two soft notes on a real grand piano.
  *
- * The piano is synthesized the way a real one sounds: slightly stretched
- * (inharmonic) overtones, two or three strings per note tuned a hair apart,
- * a soft hammer touch, bright overtones that fade faster than the body, and a
- * damper at the end. A very small room adds just enough space. Sounds are
- * rendered once with an OfflineAudioContext, normalized to the same loudness,
- * and cached.
+ * The notes are recordings from the Salamander Grand Piano (Yamaha C5) by
+ * Alexander Holm, CC-BY 3.0 (see public/sounds/CREDITS.md), trimmed to two
+ * seconds. Six recorded notes cover the range; others are the nearest recording
+ * shifted by one or two semitones, which still sounds natural.
+ *
+ * Each interface sound is mixed once with an OfflineAudioContext (notes, touch,
+ * and a soft damper at the end), normalized to the same loudness and cached.
  */
 export type UiSound =
   | "join" | "leave" | "mute" | "unmute" | "hand" | "message"
@@ -18,140 +19,120 @@ export const UI_SOUNDS: UiSound[] = ["join", "leave", "mute", "unmute", "hand", 
 
 const RATE = 48000;
 
-/** Notes in D major. */
-const NOTE = { A3: 220, D4: 293.66, Fs4: 369.99, A4: 440, B4: 493.88, D5: 587.33, E5: 659.25, Fs5: 739.99, A5: 880, B5: 987.77, D6: 1174.66 };
+/** The recorded notes, by MIDI number. */
+const SAMPLES: Record<number, string> = {
+  69: "/sounds/piano/A4.mp3",
+  72: "/sounds/piano/C5.mp3",
+  75: "/sounds/piano/Ds5.mp3",
+  78: "/sounds/piano/Fs5.mp3",
+  81: "/sounds/piano/A5.mp3",
+  84: "/sounds/piano/C6.mp3",
+};
 
-interface Tone {
-  freq: number;
+/** Notes in D major, as MIDI numbers. */
+const N = { A4: 69, D5: 74, E5: 76, Fs5: 78, A5: 81, B5: 83, D6: 86 };
+
+interface Note {
+  /** MIDI note number. */
+  midi: number;
   /** Start, in seconds. */
   at?: number;
   /** When the damper stops the note, in seconds after it starts. */
   length?: number;
-  /** How hard the key is played, 0–1 (softer is darker). */
-  gain?: number;
+  /** How hard the key is played, 0–1. */
+  velocity?: number;
 }
 
-const noiseCache = new WeakMap<BaseAudioContext, AudioBuffer>();
-function noise(ctx: BaseAudioContext) {
-  let buffer = noiseCache.get(ctx);
-  if (!buffer) {
-    buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.05), ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
-    noiseCache.set(ctx, buffer);
-  }
-  return buffer;
-}
+interface Design { length: number; level: number; notes: Note[] }
 
-/** One piano note. */
-function piano(ctx: OfflineAudioContext, out: AudioNode, { freq, at = 0, length = 0.5, gain = 0.6 }: Tone) {
-  const velocity = Math.max(0.2, Math.min(1, gain));
-  const inharmonicity = 0.00035;
-  const damper = at + length;
-  // The damper: after `length` the note stops softly, not instantly.
-  const damperGain = ctx.createGain();
-  damperGain.gain.setValueAtTime(1, at);
-  damperGain.gain.setTargetAtTime(0, damper, 0.06);
-  damperGain.connect(out);
-
-  for (let n = 1; n <= 9; n += 1) {
-    const partialFreq = n * freq * Math.sqrt(1 + inharmonicity * n * n);
-    if (partialFreq > 12000) break;
-    // Softer playing has fewer bright overtones.
-    const level = (1 / n ** 1.15) * Math.exp(-(n - 1) * (1.15 - velocity) * 0.55);
-    // Bright overtones die away faster than the body of the note.
-    const prompt = 0.18 / (1 + n * 0.6);
-    const after = 1.4 / (1 + n * 0.45);
-
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(level * velocity, at + 0.002 + n * 0.0003);
-    env.gain.setTargetAtTime(level * velocity * 0.35, at + 0.003, prompt);
-    env.gain.setTargetAtTime(0, at + 0.003 + prompt * 2, after);
-    env.connect(damperGain);
-
-    // The lowest partials come from two or three strings tuned a hair apart.
-    const strings = n <= 3 ? [-0.9, 0.9, ...(n === 1 ? [0] : [])] : [0];
-    for (const cents of strings) {
-      const osc = ctx.createOscillator();
-      osc.frequency.value = partialFreq;
-      osc.detune.value = cents;
-      const share = ctx.createGain();
-      share.gain.value = 1 / strings.length;
-      osc.connect(share).connect(env);
-      osc.start(at);
-      osc.stop(damper + 0.5);
-    }
-  }
-
-  // The hammer: a very short, dark felt thump.
-  const hammer = ctx.createBufferSource();
-  hammer.buffer = noise(ctx);
-  const felt = ctx.createBiquadFilter();
-  felt.type = "lowpass";
-  felt.frequency.value = 1200 + velocity * 1800;
-  const hammerEnv = ctx.createGain();
-  hammerEnv.gain.setValueAtTime(velocity * 0.06, at);
-  hammerEnv.gain.exponentialRampToValueAtTime(0.0001, at + 0.015);
-  hammer.connect(felt).connect(hammerEnv).connect(out);
-  hammer.start(at);
-}
-
-/** A very small, warm room: just enough space so the piano doesn't sound dry. */
-function room(ctx: BaseAudioContext) {
-  const length = Math.floor(ctx.sampleRate * 0.6);
-  const impulse = ctx.createBuffer(1, length, ctx.sampleRate);
-  const data = impulse.getChannelData(0);
-  let low = 0;
-  for (let i = 0; i < length; i += 1) {
-    const t = i / ctx.sampleRate;
-    low = low * 0.6 + (Math.random() * 2 - 1) * 0.4;
-    data[i] = low * Math.exp(-t * 9);
-  }
-  return impulse;
-}
-
-interface Design { length: number; level: number; tones: Tone[] }
-
-/** One or two soft piano notes each. Rising means "on / in", falling means "off / out". */
+/** One or two soft notes each. Rising means "on / in", falling means "off / out". */
 const DESIGNS: Record<UiSound, Design> = {
-  join: { length: 1.1, level: 0.85, tones: [{ freq: NOTE.D5, length: 0.7, gain: 0.55 }, { freq: NOTE.A5, at: 0.1, length: 0.75, gain: 0.6 }] },
-  leave: { length: 1.1, level: 0.8, tones: [{ freq: NOTE.A5, length: 0.7, gain: 0.55 }, { freq: NOTE.D5, at: 0.1, length: 0.75, gain: 0.55 }] },
-  unmute: { length: 0.55, level: 0.6, tones: [{ freq: NOTE.A5, length: 0.3, gain: 0.5 }] },
-  mute: { length: 0.55, level: 0.55, tones: [{ freq: NOTE.E5, length: 0.3, gain: 0.45 }] },
-  personJoined: { length: 0.9, level: 0.55, tones: [{ freq: NOTE.Fs5, length: 0.5, gain: 0.45 }, { freq: NOTE.B5, at: 0.09, length: 0.55, gain: 0.5 }] },
-  personLeft: { length: 0.9, level: 0.5, tones: [{ freq: NOTE.B5, length: 0.5, gain: 0.45 }, { freq: NOTE.Fs5, at: 0.09, length: 0.55, gain: 0.45 }] },
-  message: { length: 0.7, level: 0.55, tones: [{ freq: NOTE.D6, length: 0.4, gain: 0.5 }] },
-  hand: { length: 1, level: 0.65, tones: [{ freq: NOTE.A5, length: 0.8, gain: 0.55 }] },
-  knock: { length: 0.9, level: 0.7, tones: [{ freq: NOTE.A4, length: 0.12, gain: 0.55 }, { freq: NOTE.A4, at: 0.16, length: 0.12, gain: 0.5 }, { freq: NOTE.E5, at: 0.32, length: 0.45, gain: 0.5 }] },
-  presentStart: { length: 0.9, level: 0.6, tones: [{ freq: NOTE.A5, length: 0.45, gain: 0.45 }, { freq: NOTE.D6, at: 0.09, length: 0.55, gain: 0.5 }] },
-  presentStop: { length: 0.9, level: 0.55, tones: [{ freq: NOTE.D6, length: 0.45, gain: 0.45 }, { freq: NOTE.A5, at: 0.09, length: 0.55, gain: 0.45 }] },
-  reaction: { length: 0.45, level: 0.4, tones: [{ freq: NOTE.B5, length: 0.18, gain: 0.4 }] },
+  join: { length: 1.3, level: 0.85, notes: [{ midi: N.D5, length: 0.9, velocity: 0.7 }, { midi: N.A5, at: 0.11, length: 1, velocity: 0.8 }] },
+  leave: { length: 1.3, level: 0.8, notes: [{ midi: N.A5, length: 0.9, velocity: 0.7 }, { midi: N.D5, at: 0.11, length: 1, velocity: 0.75 }] },
+  unmute: { length: 0.7, level: 0.6, notes: [{ midi: N.A5, length: 0.4, velocity: 0.65 }] },
+  mute: { length: 0.7, level: 0.55, notes: [{ midi: N.E5, length: 0.4, velocity: 0.6 }] },
+  personJoined: { length: 1.1, level: 0.55, notes: [{ midi: N.Fs5, length: 0.7, velocity: 0.6 }, { midi: N.B5, at: 0.1, length: 0.8, velocity: 0.7 }] },
+  personLeft: { length: 1.1, level: 0.5, notes: [{ midi: N.B5, length: 0.7, velocity: 0.6 }, { midi: N.Fs5, at: 0.1, length: 0.8, velocity: 0.65 }] },
+  message: { length: 0.9, level: 0.55, notes: [{ midi: N.D6, length: 0.55, velocity: 0.65 }] },
+  hand: { length: 1.3, level: 0.65, notes: [{ midi: N.A5, length: 1.05, velocity: 0.75 }] },
+  knock: { length: 1.1, level: 0.7, notes: [{ midi: N.A4, length: 0.14, velocity: 0.7 }, { midi: N.A4, at: 0.17, length: 0.14, velocity: 0.65 }, { midi: N.E5, at: 0.34, length: 0.6, velocity: 0.65 }] },
+  presentStart: { length: 1.1, level: 0.6, notes: [{ midi: N.A5, length: 0.6, velocity: 0.6 }, { midi: N.D6, at: 0.1, length: 0.75, velocity: 0.7 }] },
+  presentStop: { length: 1.1, level: 0.55, notes: [{ midi: N.D6, length: 0.6, velocity: 0.6 }, { midi: N.A5, at: 0.1, length: 0.75, velocity: 0.65 }] },
+  reaction: { length: 0.6, level: 0.4, notes: [{ midi: N.B5, length: 0.25, velocity: 0.5 }] },
 };
 
-/** Renders one sound, then normalizes it so every sound has the same peak level. */
-async function render(sound: UiSound): Promise<AudioBuffer> {
-  const design = DESIGNS[sound];
-  const ctx = new OfflineAudioContext(1, Math.ceil(RATE * design.length), RATE);
-  const bus = ctx.createGain();
-  const reverb = ctx.createConvolver();
-  reverb.buffer = room(ctx);
-  const wet = ctx.createGain();
-  wet.gain.value = 0.1;
-  bus.connect(ctx.destination);
-  bus.connect(reverb).connect(wet).connect(ctx.destination);
-  for (const item of design.tones) piano(ctx, bus, item);
-  const buffer = await ctx.startRendering();
+/* ───────────── Loading the recordings ───────────── */
 
-  const data = buffer.getChannelData(0);
+let samplesPromise: Promise<Map<number, AudioBuffer>> | null = null;
+
+/** Fetches and decodes the six recordings once. */
+function loadSamples(decoder: BaseAudioContext) {
+  if (!samplesPromise) {
+    samplesPromise = Promise.all(Object.entries(SAMPLES).map(async ([midi, url]) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Could not load ${url}`);
+      return [Number(midi), await decoder.decodeAudioData(await response.arrayBuffer())] as const;
+    })).then((entries) => new Map(entries));
+    samplesPromise.catch(() => { samplesPromise = null; });
+  }
+  return samplesPromise;
+}
+
+/** The closest recording to a note, and how far to shift it. */
+function nearest(samples: Map<number, AudioBuffer>, midi: number) {
+  let best = 69;
+  for (const recorded of samples.keys()) if (Math.abs(recorded - midi) < Math.abs(best - midi)) best = recorded;
+  return { buffer: samples.get(best)!, rate: 2 ** ((midi - best) / 12) };
+}
+
+/** Mixes one sound from the recordings, then normalizes it to the shared loudness. */
+async function render(sound: UiSound, samples: Map<number, AudioBuffer>): Promise<AudioBuffer> {
+  const design = DESIGNS[sound];
+  const ctx = new OfflineAudioContext(2, Math.ceil(RATE * design.length), RATE);
+
+  for (const note of design.notes) {
+    const { midi, at = 0, length = 0.6, velocity = 0.7 } = note;
+    const { buffer, rate } = nearest(samples, midi);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    // Softer touch is quieter and a little darker, like a real key.
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.value = 3500 + velocity * 9000;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(velocity ** 1.4, at);
+    // The damper: the note stops softly, the way a released key does.
+    gain.gain.setTargetAtTime(0, at + length, 0.07);
+    source.connect(tone).connect(gain).connect(ctx.destination);
+    source.start(at);
+    source.stop(at + length + 0.5);
+  }
+
+  const result = await ctx.startRendering();
+  // Match how loud the sounds *feel*: the RMS of the first 400 ms (the part you
+  // hear), with the peak kept safely below clipping.
+  const window = Math.min(result.length, Math.floor(RATE * 0.4));
+  let sum = 0;
   let peak = 0;
-  for (let i = 0; i < data.length; i += 1) peak = Math.max(peak, Math.abs(data[i]));
-  const scale = peak > 0 ? (0.7 / peak) * design.level : 1;
-  const fade = Math.floor(RATE * 0.04);
-  for (let i = 0; i < data.length; i += 1) data[i] *= scale;
-  // Make sure the very end is silent, so nothing ever clicks.
-  for (let i = 0; i < fade; i += 1) data[data.length - 1 - i] *= (i / fade) ** 2;
-  return buffer;
+  for (let channel = 0; channel < result.numberOfChannels; channel += 1) {
+    const data = result.getChannelData(channel);
+    for (let i = 0; i < data.length; i += 1) {
+      peak = Math.max(peak, Math.abs(data[i]));
+      if (i < window) sum += data[i] * data[i];
+    }
+  }
+  const rms = Math.sqrt(sum / (window * result.numberOfChannels));
+  const target = 0.16 * design.level;
+  const scale = rms > 0 ? Math.min(target / rms, 0.9 / peak) : 1;
+  const fade = Math.floor(RATE * 0.05);
+  for (let channel = 0; channel < result.numberOfChannels; channel += 1) {
+    const data = result.getChannelData(channel);
+    for (let i = 0; i < data.length; i += 1) data[i] *= scale;
+    // The very end is always silent, so nothing ever clicks.
+    for (let i = 0; i < fade; i += 1) data[data.length - 1 - i] *= (i / fade) ** 2;
+  }
+  return result;
 }
 
 /* ───────────── Playback ───────────── */
@@ -169,9 +150,9 @@ function output() {
   if (!context || context.state === "closed") {
     context = new AudioContext({ latencyHint: "interactive" });
     master = context.createGain();
-    master.gain.value = 0.32;
+    master.gain.value = 0.36;
     master.connect(context.destination);
-    // Prepare every sound in the background so the first play is instant.
+    // Load and mix every sound in the background so the first play is instant.
     for (const sound of UI_SOUNDS) void buffer(sound).catch(() => {});
   }
   if (context.state === "suspended") void context.resume().catch(() => {});
@@ -179,10 +160,12 @@ function output() {
 }
 
 /** The finished, cached clip for a sound. */
-export function buffer(sound: UiSound) {
+export function buffer(sound: UiSound, decoder?: BaseAudioContext) {
   let promise = rendered.get(sound);
   if (!promise) {
-    promise = render(sound);
+    const ctx = decoder ?? context;
+    if (!ctx) return Promise.reject(new Error("Audio isn't ready yet."));
+    promise = loadSamples(ctx).then((samples) => render(sound, samples));
     rendered.set(sound, promise);
     promise.catch(() => rendered.delete(sound));
   }
@@ -204,8 +187,6 @@ export function playUiSound(sound: UiSound, force = false) {
       if (audio.state === "closed") return;
       const source = audio.createBufferSource();
       source.buffer = clip;
-      // A tiny variation so repeated sounds never feel mechanical.
-      source.playbackRate.value = 1 + (Math.random() - 0.5) * 0.006;
       const gain = audio.createGain();
       gain.gain.value = 0.96 + Math.random() * 0.04;
       source.connect(gain).connect(out);
