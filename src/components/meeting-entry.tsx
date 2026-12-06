@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
-  CalendarPlus, ChevronDown, Hand, Keyboard, LoaderCircle, LockKeyhole, Mic, MicOff,
-  Link2, MonitorUp, MoreVertical, PhoneOff, Plus, Radio, ShieldCheck, Sparkles, Video, VideoOff, Volume2, Zap,
+  CalendarPlus, Check, ChevronDown, Hand, Keyboard, LoaderCircle, LockKeyhole, Mic, MicOff,
+  Link2, MonitorUp, MoreVertical, PhoneOff, Plus, ShieldCheck, Sparkles, Video, VideoOff, Volume2, Zap,
 } from "lucide-react";
 import type { MeetingSettings } from "@/lib/settings";
 import type { OrbitRoom } from "@/lib/backend";
@@ -306,7 +306,7 @@ export function MeetingPrejoin({ room, displayName, preview, voiceAvailable, set
   const micLabelled = microphones.some((device) => device.label);
   const cameraLabelled = cameras.some((device) => device.label);
   const outputSupported = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
-  const status = micBusy ? "Starting your microphone…" : microphone ? level > 0.06 ? "Sounds good — we can hear you" : "Microphone is on. Say something to test it" : "Microphone is off";
+  const status = micBusy ? "Starting your microphone…" : microphone ? level > 0.06 ? "Your mic is working" : "Say something to test your mic" : "Your mic is off";
 
   return <section className="prejoin" aria-labelledby="prejoin-title">
     <div className="prejoin-stage">
@@ -343,24 +343,26 @@ export function MeetingPrejoin({ room, displayName, preview, voiceAvailable, set
       </div>
     </div>
     <form className="prejoin-side" onSubmit={submit}>
-      <h1 id="prejoin-title">Ready to join?</h1>
-      <p className="prejoin-room"><span className="prejoin-room-icon">{room.isPrivate ? <LockKeyhole size={15} /> : <Radio size={15} />}</span>{room.name}</p>
+      <p className="prejoin-kicker">{room.isPrivate ? <LockKeyhole size={15} /> : <Video size={15} />}{askToJoin ? "The host lets people in" : room.isPrivate ? "Invite only" : "Anyone with the link can join"}</p>
+      <h1 id="prejoin-title">{room.name}</h1>
       {room.description && <p className="prejoin-description">{room.description}</p>}
       <label className="prejoin-label" htmlFor="meeting-display-name">Your name</label>
-      <input id="meeting-display-name" className="prejoin-input" autoComplete="nickname" maxLength={32} required value={name} onChange={(event) => setName(event.target.value)} disabled={joining} placeholder="What’s your name?" />
+      <input id="meeting-display-name" className="prejoin-input" autoComplete="nickname" maxLength={32} required value={name} onChange={(event) => setName(event.target.value)} disabled={joining} placeholder="Enter your name" />
+      <div className="prejoin-summary" aria-live="polite">
+        <span className={cn(!microphone && "is-off")}>{microphone ? <Mic size={15} /> : <MicOff size={15} />}{microphone ? "Mic on" : "Mic off"}</span>
+        <span className={cn(!camera && "is-off")}>{camera ? <Video size={15} /> : <VideoOff size={15} />}{camera ? "Camera on" : "Camera off"}</span>
+        {settings.noise !== "off" && <span><Sparkles size={15} />Noise filter</span>}
+      </div>
       {waiting ? <div className="prejoin-waiting" role="status">
-        <span className="waiting-orb"><span /><span /><span /></span>
-        <strong>Asking to be let in…</strong>
-        <p>You’ll join the call as soon as the host lets you in.</p>
+        <span className="waiting-orb" aria-hidden="true"><span /><span /><span /></span>
+        <div><strong>Waiting for the host</strong><p>You’ll join as soon as someone lets you in.</p></div>
         <button className="pill-button outline" type="button" onClick={() => abortRef.current?.abort()}>Cancel</button>
       </div> : <div className="prejoin-actions">
-        <button className="pill-button primary large join-now" type="submit" disabled={joining || !name.trim()}>{joining ? <><LoaderCircle className="spin" size={18} />{askToJoin ? "Asking…" : "Joining…"}</> : <>{preview ? "Enter preview" : askToJoin ? "Ask to join" : "Join now"}</>}</button>
-        <button className="pill-button outline large" type="button" disabled={joining} onClick={onInvite}><Link2 size={18} />Invite</button>
+        <button className="join-now" type="submit" disabled={joining || !name.trim()}>{joining ? <><LoaderCircle className="spin" size={19} />{askToJoin ? "Asking…" : "Joining…"}</> : <>{preview ? "Enter preview" : askToJoin ? "Ask to join" : "Join now"}</>}</button>
+        <button className="pill-button outline invite-now" type="button" disabled={joining} onClick={onInvite}><Link2 size={18} />Invite</button>
       </div>}
       {error && <p className="entry-error" role="alert">{error}</p>}
-      {!error && !waiting && askToJoin && <p className="entry-caption">The host will be asked to let you in.</p>}
-      {!error && !waiting && !askToJoin && <p className="entry-caption">{preview ? "Local preview · Audio and video stay on this device." : !voiceAvailable ? "Voice is currently unavailable. Chat is still available." : `You’ll join with your microphone ${microphone ? "on" : "off"} and camera ${camera ? "on" : "off"}.`}</p>}
-      {settings.noise === "strong" && <p className="prejoin-badge"><Sparkles size={14} />AI noise cancellation is on</p>}
+      {!error && !waiting && <p className="entry-caption">{preview ? "Local preview: audio and video stay on this device." : !voiceAvailable ? "Calls are unavailable right now. Chat still works." : askToJoin ? "The host will get a request to let you in." : "You can change your mic and camera any time during the call."}</p>}
     </form>
   </section>;
 }
@@ -377,14 +379,14 @@ export function LeftMeeting({ onRejoin, onHome }: { onRejoin: () => void; onHome
   }, [seconds, onHome]);
   return <section className="left-meeting" aria-labelledby="left-title">
     <div className="left-countdown" style={{ "--progress": seconds / 60 } as CSSProperties}><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" /><circle className="left-countdown-bar" cx="18" cy="18" r="16" /></svg><span>{seconds}</span></div>
-    <p className="left-countdown-label">Returning to home screen</p>
     <h1 id="left-title">You left the meeting</h1>
+    <p className="left-countdown-label">Going back to the home screen</p>
     <div className="left-actions">
       <button className="pill-button outline large" onClick={onRejoin}>Rejoin</button>
-      <button className="pill-button primary large" onClick={onHome}>Return to home screen</button>
+      <button className="pill-button primary large" onClick={onHome}>Back to home</button>
     </div>
     <div className="left-feedback">
-      {rating ? <p className="left-thanks">Thanks for the feedback! {rating}</p> : <><p>How was the audio?</p><div>{[["😞", "Poor"], ["😐", "Okay"], ["😊", "Good"], ["🤩", "Excellent"]].map(([emoji, label]) => <button key={label} aria-label={label} onClick={() => setRating(emoji)}>{emoji}</button>)}</div></>}
+      {rating ? <p className="left-thanks"><Check size={16} />Thanks — your rating helps us improve call quality.</p> : <><p>How was the call quality?</p><div className="left-rating" role="group" aria-label="Rate the call">{["Poor", "Okay", "Good", "Great"].map((label) => <button key={label} onClick={() => setRating(label)}>{label}</button>)}</div></>}
     </div>
   </section>;
 }
