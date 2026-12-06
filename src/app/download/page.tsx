@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import { DownloadPage } from "@/components/download-page";
 import { getLatestRelease } from "@/lib/releases";
+import { SHARE_IMAGE } from "@/lib/site";
 import "./download.css";
 
+const TITLE = "Download Meetlane — Windows, Mac, Linux, Android and iPhone";
+const DESCRIPTION = "Get Meetlane for your computer and phone: video meetings with system-wide mute, push to talk, a tray icon and notifications.";
+
 export const metadata: Metadata = {
-  title: "Download Meetlane — Windows, Mac, Linux, Android & iPhone",
-  description: "Get Meetlane for your computer and phone: crystal-clear voice and video meetings with system-wide mute, push-to-talk, a tray icon and notifications.",
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: "Meetlane", url: "/download", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE] },
 };
 
 export default async function Download() {

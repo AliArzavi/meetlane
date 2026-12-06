@@ -1,0 +1,54 @@
+<!--
+  Source of public/og.png (the 1200x630 link preview image).
+  To update it: copy the Instrument Sans latin .woff2 from out/_next/static/media (after
+  `npm run build:preview`) next to this file as instrument.woff2, serve the folder, then run
+  msedge --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --screenshot=og.png <url>/og-image.html
+-->
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: "Instrument Sans"; src: url(instrument.woff2) format("woff2"); font-weight: 400 700; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; }
+body { position: relative; background: #fff; color: #0B1028; font-family: "Instrument Sans", sans-serif; -webkit-font-smoothing: antialiased; }
+.lane { position: absolute; left: 0; right: 0; top: 452px; bottom: 0; background: #EEF0FF; border-top: 1px solid #E1E4FB; }
+.copy { position: absolute; left: 72px; top: 64px; width: 560px; }
+.logo { display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 700; letter-spacing: -.03em; }
+.logo svg { width: 57px; height: 35px; }
+h1 { margin-top: 56px; font-size: 76px; font-weight: 600; line-height: .98; letter-spacing: -.048em; }
+p { margin-top: 26px; color: #56617A; font-size: 25px; line-height: 1.45; max-width: 500px; }
+/* The meeting window, bleeding off the right edge */
+.win { position: absolute; left: 660px; top: 92px; width: 680px; padding: 14px; border-radius: 24px; background: #101321; color: #E6E9F4; box-shadow: 0 0 0 1px #0B10280d, 0 60px 100px -40px #0B102899, 0 24px 48px -24px #3E46F44d; }
+.top { display: flex; justify-content: space-between; padding: 2px 6px 14px; font-size: 15px; font-weight: 500; }
+.top span:last-child { color: #8B93AD; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { position: relative; display: grid; place-items: center; height: 168px; border-radius: 16px; }
+.tile.on::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2.5px #8C92FF; }
+.av { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; color: #fff; font-size: 30px; font-weight: 600; }
+.tile.on .av { box-shadow: 0 0 0 6px #8C92FF4d, 0 0 0 13px #8C92FF1a; }
+.name { position: absolute; left: 12px; bottom: 12px; padding: 4px 10px; border-radius: 8px; background: #10132199; font-size: 13.5px; font-weight: 600; }
+.bar { display: flex; justify-content: center; gap: 12px; margin-top: 12px; padding: 11px; border-radius: 16px; background: #1B2033; }
+.bar i { display: block; width: 42px; height: 42px; border-radius: 50%; background: #2A3150; }
+.bar i.leave { width: 96px; border-radius: 21px; background: #DC2626; }
+</style></head>
+<body>
+  <div class="lane"></div>
+  <div class="copy">
+    <div class="logo">
+      <svg viewBox="-1.5 0 101 62"><rect width="78" height="62" rx="15" fill="#3E46F4"/><path d="M76 18 98 8v46L76 44Z" fill="#3E46F4" stroke="#3E46F4" stroke-width="6" stroke-linejoin="round"/><path d="M13.5 49.6V27L27.6 17 39 24.6 50.4 17l14.1 10v22.6H54.9V32l-4.5-3.1L39 36.4l-11.4-7.5-4.5 3.1v17.6Z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>
+      Meetlane
+    </div>
+    <h1>Video meetings that just work.</h1>
+    <p>HD voice and video, screen sharing and chat. In your browser or the app.</p>
+  </div>
+  <div class="win">
+    <div class="top"><span>Weekly design review</span><span>24:18</span></div>
+    <div class="grid">
+      <div class="tile on" style="background:#251D44"><span class="av" style="background:#6D28D9">S</span><span class="name">Sara Kim</span></div>
+      <div class="tile" style="background:#1A2A35"><span class="av" style="background:#0F766E">L</span><span class="name">Leo Grant</span></div>
+      <div class="tile" style="background:#1A2840"><span class="av" style="background:#0369A1">M</span><span class="name">Mina Rahimi</span></div>
+      <div class="tile" style="background:#1F2447"><span class="av" style="background:#3E46F4">T</span><span class="name">You</span></div>
+    </div>
+    <div class="bar"><i></i><i></i><i></i><i></i><i class="leave"></i></div>
+  </div>
+</body></html>

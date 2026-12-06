@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
-  CalendarPlus, Check, ChevronDown, Hand, Keyboard, LoaderCircle, LockKeyhole, Mic, MicOff,
+  CalendarPlus, Check, ChevronDown, Hand, Users, Keyboard, LoaderCircle, LockKeyhole, Mic, MicOff,
   Link2, MonitorUp, MoreVertical, PhoneOff, Plus, ShieldCheck, Sparkles, Video, VideoOff, Volume2, Zap,
 } from "lucide-react";
 import type { MeetingSettings } from "@/lib/settings";
 import type { OrbitRoom } from "@/lib/backend";
 import { cn } from "@/lib/utils";
-import { Avatar } from "./meeting-ui";
+import { Avatar, avatarColor } from "./meeting-ui";
 
 /* ───────────────────────── Home ───────────────────────── */
 
@@ -30,6 +30,43 @@ export function RoomPreview() {
     <div className="rp-bar">
       <span><Mic size={15} /></span><span><Video size={15} /></span><span><MonitorUp size={15} /></span><span><Hand size={15} /></span>
       <span className="rp-leave"><PhoneOff size={15} /></span>
+    </div>
+  </div>;
+}
+
+const HERO_PEOPLE = [
+  { name: "Sara Kim", label: "Sara Kim" },
+  { name: "Leo Grant", label: "Leo Grant", muted: true },
+  { name: "Mina Rahimi", label: "Mina Rahimi" },
+  { name: "Tom Ade", label: "You" },
+];
+
+/** Who talks, in order: the highlight moves Sara → Mina → you, every 3 seconds. */
+const HERO_SPEAKERS = HERO_PEOPLE.filter((person) => !person.muted).map((person) => person.name);
+
+/** The hero's meeting window: the speaking highlight passes from person to person. */
+function HeroCall() {
+  return <div className="hc-window" aria-hidden="true">
+    <div className="hc-top">
+      <span className="hc-title"><LockKeyhole size={13} />Weekly design review</span>
+      <span className="hc-top-right"><span className="hc-people"><Users size={13} />4</span><span className="hc-time">24:18</span></span>
+    </div>
+    <div className="hc-body">
+      <div className="hc-grid">{HERO_PEOPLE.map((person) => <div key={person.name} className={cn("hc-tile", person.muted && "is-muted")} style={{ "--slot": HERO_SPEAKERS.indexOf(person.name), "--tint": avatarColor(person.name) } as CSSProperties}>
+        <span className="hc-avatar"><Avatar name={person.name} size={64} /></span>
+        <span className="hc-name">{person.muted ? <MicOff size={12} /> : <span className="hc-bars"><i /><i /><i /></span>}{person.label}</span>
+      </div>)}</div>
+      <div className="hc-chat">
+        <span className="hc-chat-title">Chat</span>
+        <div className="hc-msg"><b>Leo</b><p>Can everyone see the new flow?</p></div>
+        <div className="hc-msg"><b>Mina</b><p>Yes, it reads much clearer now.</p></div>
+        <div className="hc-msg is-mine"><p>Great. Let’s walk through it.</p></div>
+        <span className="hc-compose">Send a message</span>
+      </div>
+    </div>
+    <div className="hc-bar">
+      <span><Mic size={16} /></span><span><Video size={16} /></span><span><MonitorUp size={16} /></span><span><Hand size={16} /></span>
+      <span className="hc-leave"><PhoneOff size={16} />Leave</span>
     </div>
   </div>;
 }
@@ -86,7 +123,7 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
     <section className="home-hero" aria-labelledby="lobby-title">
       <div className="home-start">
         <h1 id="lobby-title">Video meetings that just work.</h1>
-        <p className="home-lead">Start a meeting in one click and send the link. Clear voice, sharp video and screen sharing, right in your browser.</p>
+        <p className="home-lead">Start a meeting in one click and share the link. Clear voice, sharp video and screen sharing, right in your browser.</p>
         <div className="home-actions">
           <div className="new-meeting-wrap">
             <button className="btn-new" disabled={!ready || opening} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen((open) => !open)}>
@@ -109,7 +146,7 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
         {startupError && <div className="entry-error" role="alert">{startupError} <button className="pill-button text" onClick={onRetry}>Retry</button></div>}
         <p className="home-note"><ShieldCheck size={16} />{ready && preview ? "Local preview: meetings stay in this browser." : "Calls are encrypted in transit and never recorded."}</p>
       </div>
-      <RoomPreview />
+      <div className="home-stage"><HeroCall /></div>
     </section>
 
     <section className="home-meetings" aria-labelledby="meetings-title">

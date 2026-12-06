@@ -1,7 +1,7 @@
 """Draws the Windows installer artwork (NSIS + MSI) in the Meetlane style.
 
 Run from the desktop folder:
-  npx tauri icon ../public/favicon.svg -o <tmp> -p 512
+  npx tauri icon icon-source/mark.svg -o <tmp> -p 512
   python scripts/make-installer-art.py <tmp>/512x512.png
 Writes 24-bit BMPs to src-tauri/installer/. Needs Pillow and Segoe UI (Windows).
 """
