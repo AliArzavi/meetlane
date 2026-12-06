@@ -1,12 +1,14 @@
 "use client";
 
 /**
- * Meetlane interface sounds: minimal and clean.
+ * Meetlane interface sounds: one or two soft piano notes each.
  *
- * Each sound is one or two soft tones: a sine with a touch of warmth (a quiet
- * second harmonic), a 6 ms fade-in so nothing clicks and a natural exponential
- * fade-out. No reverb, no noise, no chords. Sounds are rendered once with an
- * OfflineAudioContext, normalized to the same loudness, and cached.
+ * The piano is synthesized the way a real one sounds: slightly stretched
+ * (inharmonic) overtones, two or three strings per note tuned a hair apart,
+ * a soft hammer touch, bright overtones that fade faster than the body, and a
+ * damper at the end. A very small room adds just enough space. Sounds are
+ * rendered once with an OfflineAudioContext, normalized to the same loudness,
+ * and cached.
  */
 export type UiSound =
   | "join" | "leave" | "mute" | "unmute" | "hand" | "message"
@@ -17,56 +19,114 @@ export const UI_SOUNDS: UiSound[] = ["join", "leave", "mute", "unmute", "hand", 
 const RATE = 48000;
 
 /** Notes in D major. */
-const NOTE = { A4: 440, D5: 587.33, E5: 659.25, Fs5: 739.99, A5: 880, B5: 987.77, D6: 1174.66, E6: 1318.51 };
+const NOTE = { A3: 220, D4: 293.66, Fs4: 369.99, A4: 440, B4: 493.88, D5: 587.33, E5: 659.25, Fs5: 739.99, A5: 880, B5: 987.77, D6: 1174.66 };
 
 interface Tone {
   freq: number;
   /** Start, in seconds. */
   at?: number;
-  /** How long it rings, in seconds. */
+  /** When the damper stops the note, in seconds after it starts. */
   length?: number;
-  /** 0–1 loudness. */
+  /** How hard the key is played, 0–1 (softer is darker). */
   gain?: number;
-  /** End pitch as a ratio of the start, for a slight rise (1.02) or fall (0.98). */
-  bend?: number;
 }
 
-/** One soft tone: sine + a quiet second harmonic, smooth start, natural fade. */
-function tone(ctx: OfflineAudioContext, out: AudioNode, { freq, at = 0, length = 0.25, gain = 0.8, bend = 1 }: Tone) {
-  const env = ctx.createGain();
-  env.gain.setValueAtTime(0, at);
-  env.gain.linearRampToValueAtTime(gain, at + 0.006);
-  env.gain.setTargetAtTime(0, at + 0.006, length / 5);
-  env.connect(out);
-
-  for (const [multiple, level] of [[1, 1], [2, 0.08]] as const) {
-    const osc = ctx.createOscillator();
-    osc.frequency.setValueAtTime(freq * multiple, at);
-    if (bend !== 1) osc.frequency.exponentialRampToValueAtTime(freq * multiple * bend, at + Math.min(0.08, length));
-    const mix = ctx.createGain();
-    mix.gain.value = level;
-    osc.connect(mix).connect(env);
-    osc.start(at);
-    osc.stop(at + length + 0.1);
+const noiseCache = new WeakMap<BaseAudioContext, AudioBuffer>();
+function noise(ctx: BaseAudioContext) {
+  let buffer = noiseCache.get(ctx);
+  if (!buffer) {
+    buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.05), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    noiseCache.set(ctx, buffer);
   }
+  return buffer;
+}
+
+/** One piano note. */
+function piano(ctx: OfflineAudioContext, out: AudioNode, { freq, at = 0, length = 0.5, gain = 0.6 }: Tone) {
+  const velocity = Math.max(0.2, Math.min(1, gain));
+  const inharmonicity = 0.00035;
+  const damper = at + length;
+  // The damper: after `length` the note stops softly, not instantly.
+  const damperGain = ctx.createGain();
+  damperGain.gain.setValueAtTime(1, at);
+  damperGain.gain.setTargetAtTime(0, damper, 0.06);
+  damperGain.connect(out);
+
+  for (let n = 1; n <= 9; n += 1) {
+    const partialFreq = n * freq * Math.sqrt(1 + inharmonicity * n * n);
+    if (partialFreq > 12000) break;
+    // Softer playing has fewer bright overtones.
+    const level = (1 / n ** 1.15) * Math.exp(-(n - 1) * (1.15 - velocity) * 0.55);
+    // Bright overtones die away faster than the body of the note.
+    const prompt = 0.18 / (1 + n * 0.6);
+    const after = 1.4 / (1 + n * 0.45);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(level * velocity, at + 0.002 + n * 0.0003);
+    env.gain.setTargetAtTime(level * velocity * 0.35, at + 0.003, prompt);
+    env.gain.setTargetAtTime(0, at + 0.003 + prompt * 2, after);
+    env.connect(damperGain);
+
+    // The lowest partials come from two or three strings tuned a hair apart.
+    const strings = n <= 3 ? [-0.9, 0.9, ...(n === 1 ? [0] : [])] : [0];
+    for (const cents of strings) {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = partialFreq;
+      osc.detune.value = cents;
+      const share = ctx.createGain();
+      share.gain.value = 1 / strings.length;
+      osc.connect(share).connect(env);
+      osc.start(at);
+      osc.stop(damper + 0.5);
+    }
+  }
+
+  // The hammer: a very short, dark felt thump.
+  const hammer = ctx.createBufferSource();
+  hammer.buffer = noise(ctx);
+  const felt = ctx.createBiquadFilter();
+  felt.type = "lowpass";
+  felt.frequency.value = 1200 + velocity * 1800;
+  const hammerEnv = ctx.createGain();
+  hammerEnv.gain.setValueAtTime(velocity * 0.06, at);
+  hammerEnv.gain.exponentialRampToValueAtTime(0.0001, at + 0.015);
+  hammer.connect(felt).connect(hammerEnv).connect(out);
+  hammer.start(at);
+}
+
+/** A very small, warm room: just enough space so the piano doesn't sound dry. */
+function room(ctx: BaseAudioContext) {
+  const length = Math.floor(ctx.sampleRate * 0.6);
+  const impulse = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = impulse.getChannelData(0);
+  let low = 0;
+  for (let i = 0; i < length; i += 1) {
+    const t = i / ctx.sampleRate;
+    low = low * 0.6 + (Math.random() * 2 - 1) * 0.4;
+    data[i] = low * Math.exp(-t * 9);
+  }
+  return impulse;
 }
 
 interface Design { length: number; level: number; tones: Tone[] }
 
-/** One or two notes each. Rising means "on / in", falling means "off / out". */
+/** One or two soft piano notes each. Rising means "on / in", falling means "off / out". */
 const DESIGNS: Record<UiSound, Design> = {
-  join: { length: 0.6, level: 0.85, tones: [{ freq: NOTE.D5, length: 0.18 }, { freq: NOTE.A5, at: 0.09, length: 0.38 }] },
-  leave: { length: 0.6, level: 0.8, tones: [{ freq: NOTE.A5, length: 0.18 }, { freq: NOTE.D5, at: 0.09, length: 0.38 }] },
-  unmute: { length: 0.3, level: 0.6, tones: [{ freq: NOTE.A5, length: 0.14, bend: 1.03 }] },
-  mute: { length: 0.3, level: 0.55, tones: [{ freq: NOTE.E5, length: 0.14, bend: 0.97 }] },
-  personJoined: { length: 0.45, level: 0.55, tones: [{ freq: NOTE.Fs5, length: 0.12, gain: 0.7 }, { freq: NOTE.B5, at: 0.07, length: 0.26 }] },
-  personLeft: { length: 0.45, level: 0.5, tones: [{ freq: NOTE.B5, length: 0.12, gain: 0.7 }, { freq: NOTE.Fs5, at: 0.07, length: 0.26 }] },
-  message: { length: 0.35, level: 0.55, tones: [{ freq: NOTE.D6, length: 0.2, bend: 1.01 }] },
-  hand: { length: 0.6, level: 0.65, tones: [{ freq: NOTE.E6, length: 0.45 }] },
-  knock: { length: 0.5, level: 0.7, tones: [{ freq: NOTE.A4, length: 0.08 }, { freq: NOTE.A4, at: 0.13, length: 0.08 }, { freq: NOTE.E5, at: 0.26, length: 0.2, gain: 0.6 }] },
-  presentStart: { length: 0.5, level: 0.6, tones: [{ freq: NOTE.A5, length: 0.12, gain: 0.7 }, { freq: NOTE.E6, at: 0.07, length: 0.3 }] },
-  presentStop: { length: 0.5, level: 0.55, tones: [{ freq: NOTE.E6, length: 0.12, gain: 0.7 }, { freq: NOTE.A5, at: 0.07, length: 0.3 }] },
-  reaction: { length: 0.25, level: 0.4, tones: [{ freq: NOTE.B5, length: 0.1, bend: 1.04 }] },
+  join: { length: 1.1, level: 0.85, tones: [{ freq: NOTE.D5, length: 0.7, gain: 0.55 }, { freq: NOTE.A5, at: 0.1, length: 0.75, gain: 0.6 }] },
+  leave: { length: 1.1, level: 0.8, tones: [{ freq: NOTE.A5, length: 0.7, gain: 0.55 }, { freq: NOTE.D5, at: 0.1, length: 0.75, gain: 0.55 }] },
+  unmute: { length: 0.55, level: 0.6, tones: [{ freq: NOTE.A5, length: 0.3, gain: 0.5 }] },
+  mute: { length: 0.55, level: 0.55, tones: [{ freq: NOTE.E5, length: 0.3, gain: 0.45 }] },
+  personJoined: { length: 0.9, level: 0.55, tones: [{ freq: NOTE.Fs5, length: 0.5, gain: 0.45 }, { freq: NOTE.B5, at: 0.09, length: 0.55, gain: 0.5 }] },
+  personLeft: { length: 0.9, level: 0.5, tones: [{ freq: NOTE.B5, length: 0.5, gain: 0.45 }, { freq: NOTE.Fs5, at: 0.09, length: 0.55, gain: 0.45 }] },
+  message: { length: 0.7, level: 0.55, tones: [{ freq: NOTE.D6, length: 0.4, gain: 0.5 }] },
+  hand: { length: 1, level: 0.65, tones: [{ freq: NOTE.A5, length: 0.8, gain: 0.55 }] },
+  knock: { length: 0.9, level: 0.7, tones: [{ freq: NOTE.A4, length: 0.12, gain: 0.55 }, { freq: NOTE.A4, at: 0.16, length: 0.12, gain: 0.5 }, { freq: NOTE.E5, at: 0.32, length: 0.45, gain: 0.5 }] },
+  presentStart: { length: 0.9, level: 0.6, tones: [{ freq: NOTE.A5, length: 0.45, gain: 0.45 }, { freq: NOTE.D6, at: 0.09, length: 0.55, gain: 0.5 }] },
+  presentStop: { length: 0.9, level: 0.55, tones: [{ freq: NOTE.D6, length: 0.45, gain: 0.45 }, { freq: NOTE.A5, at: 0.09, length: 0.55, gain: 0.45 }] },
+  reaction: { length: 0.45, level: 0.4, tones: [{ freq: NOTE.B5, length: 0.18, gain: 0.4 }] },
 };
 
 /** Renders one sound, then normalizes it so every sound has the same peak level. */
@@ -74,8 +134,13 @@ async function render(sound: UiSound): Promise<AudioBuffer> {
   const design = DESIGNS[sound];
   const ctx = new OfflineAudioContext(1, Math.ceil(RATE * design.length), RATE);
   const bus = ctx.createGain();
+  const reverb = ctx.createConvolver();
+  reverb.buffer = room(ctx);
+  const wet = ctx.createGain();
+  wet.gain.value = 0.1;
   bus.connect(ctx.destination);
-  for (const item of design.tones) tone(ctx, bus, item);
+  bus.connect(reverb).connect(wet).connect(ctx.destination);
+  for (const item of design.tones) piano(ctx, bus, item);
   const buffer = await ctx.startRendering();
 
   const data = buffer.getChannelData(0);
