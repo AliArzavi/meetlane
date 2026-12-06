@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
-  CalendarPlus, Check, ChevronDown, Hand, Users, Keyboard, LoaderCircle, LockKeyhole, Mic, MicOff,
+  CalendarPlus, Check, ChevronDown, Hand, Keyboard, LoaderCircle, LockKeyhole, Mic, MicOff,
   Link2, MonitorUp, MoreVertical, PhoneOff, Plus, ShieldCheck, Sparkles, Video, VideoOff, Volume2, Zap,
 } from "lucide-react";
 import type { MeetingSettings } from "@/lib/settings";
 import type { OrbitRoom } from "@/lib/backend";
 import { cn } from "@/lib/utils";
-import { Avatar, avatarColor } from "./meeting-ui";
+import { Avatar } from "./meeting-ui";
 
 /* ───────────────────────── Home ───────────────────────── */
 
@@ -34,42 +34,8 @@ export function RoomPreview() {
   </div>;
 }
 
-const HERO_PEOPLE = [
-  { name: "Sara Kim", label: "Sara Kim" },
-  { name: "Leo Grant", label: "Leo Grant", muted: true },
-  { name: "Mina Rahimi", label: "Mina Rahimi" },
-  { name: "Tom Ade", label: "You" },
-];
-
-/** Who talks, in order: the highlight moves Sara → Mina → you, every 3 seconds. */
-const HERO_SPEAKERS = HERO_PEOPLE.filter((person) => !person.muted).map((person) => person.name);
-
-/** The hero's meeting window: the speaking highlight passes from person to person. */
-function HeroCall() {
-  return <div className="hc-window" aria-hidden="true">
-    <div className="hc-top">
-      <span className="hc-title"><LockKeyhole size={13} />Weekly design review</span>
-      <span className="hc-top-right"><span className="hc-people"><Users size={13} />4</span><span className="hc-time">24:18</span></span>
-    </div>
-    <div className="hc-body">
-      <div className="hc-grid">{HERO_PEOPLE.map((person) => <div key={person.name} className={cn("hc-tile", person.muted && "is-muted")} style={{ "--slot": HERO_SPEAKERS.indexOf(person.name), "--tint": avatarColor(person.name) } as CSSProperties}>
-        <span className="hc-avatar"><Avatar name={person.name} size={64} /></span>
-        <span className="hc-name">{person.muted ? <MicOff size={12} /> : <span className="hc-bars"><i /><i /><i /></span>}{person.label}</span>
-      </div>)}</div>
-      <div className="hc-chat">
-        <span className="hc-chat-title">Chat</span>
-        <div className="hc-msg"><b>Leo</b><p>Can everyone see the new flow?</p></div>
-        <div className="hc-msg"><b>Mina</b><p>Yes, it reads much clearer now.</p></div>
-        <div className="hc-msg is-mine"><p>Great. Let’s walk through it.</p></div>
-        <span className="hc-compose">Send a message</span>
-      </div>
-    </div>
-    <div className="hc-bar">
-      <span><Mic size={16} /></span><span><Video size={16} /></span><span><MonitorUp size={16} /></span><span><Hand size={16} /></span>
-      <span className="hc-leave"><PhoneOff size={16} />Leave</span>
-    </div>
-  </div>;
-}
+/** People in the hero's row; the speaking ring passes from one to the next. */
+const HERO_PEOPLE = ["Sara Kim", "Leo Grant", "Mina Rahimi", "Tom Ade", "Elena Cruz"];
 
 interface MeetingLobbyProps {
   rooms: OrbitRoom[];
@@ -145,8 +111,14 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
         {linkError && <p className="entry-error" id="meeting-link-error" role="alert">{linkError}</p>}
         {startupError && <div className="entry-error" role="alert">{startupError} <button className="pill-button text" onClick={onRetry}>Retry</button></div>}
         <p className="home-note"><ShieldCheck size={16} />{ready && preview ? "Local preview: meetings stay in this browser." : "Calls are encrypted in transit and never recorded."}</p>
+        <div className="home-people" aria-hidden="true">
+          <div className="hp-row">
+            {HERO_PEOPLE.map((name, index) => <span key={name} className="hp-person" style={{ "--i": index } as CSSProperties}><Avatar name={name} size={46} /></span>)}
+            <span className="hp-more">+3</span>
+          </div>
+          <span className="hp-caption">Share one link and everyone’s in.</span>
+        </div>
       </div>
-      <div className="home-stage"><HeroCall /></div>
     </section>
 
     <section className="home-meetings" aria-labelledby="meetings-title">
