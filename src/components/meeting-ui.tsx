@@ -30,15 +30,17 @@ function mix(hash: number, salt: number) {
 /** The avatar's hues, all derived from the name. OKLCH keeps every hue equally rich. */
 function hues(name: string) {
   const hash = nameHash(name);
-  // Skip the yellow-olive band (65°–135°): those hues turn muddy behind white text.
-  const raw = mix(hash, 1) % 290;
-  const base = raw >= 65 ? raw + 70 : raw;
+  // Skip the olive band (70°–125°): it turns muddy behind white text.
+  const raw = mix(hash, 1) % 305;
+  const base = raw >= 70 ? raw + 55 : raw;
+  // Every colour in the mesh avoids the olive band too.
+  const clean = (hue: number) => (hue >= 70 && hue <= 125 ? (hue + 55) % 360 : hue);
   return {
     hash,
     base,
-    near: (base + 28 + (mix(hash, 2) % 34)) % 360,
-    far: (base + 360 - 24 - (mix(hash, 3) % 34)) % 360,
-    accent: (base + 70 + (mix(hash, 4) % 40)) % 360,
+    near: clean((base + 45 + (mix(hash, 2) % 55)) % 360),
+    far: clean((base + 360 - 40 - (mix(hash, 3) % 55)) % 360),
+    accent: clean((base + 150 + (mix(hash, 4) % 70)) % 360),
   };
 }
 
@@ -55,11 +57,11 @@ export function avatarArt(name: string) {
   const { hash, base, near, far, accent } = hues(name);
   const at = (salt: number) => `${mix(hash, salt) % 101}% ${mix(hash, salt + 50) % 101}%`;
   const spread = (salt: number, min: number, range: number) => min + (mix(hash, salt) % range);
-  const accentLayer = mix(hash, 9) % 2 === 0 ? `radial-gradient(circle at ${at(8)}, oklch(0.86 0.1 ${accent} / .7) 0, transparent ${spread(10, 24, 14)}%), ` : "";
-  return accentLayer + [
-    `radial-gradient(circle at ${at(5)}, oklch(0.8 0.13 ${near}) 0, transparent ${spread(11, 50, 18)}%)`,
-    `radial-gradient(circle at ${at(6)}, oklch(0.5 0.2 ${far}) 0, transparent ${spread(12, 55, 20)}%)`,
-    `oklch(0.62 0.18 ${base})`,
+  return [
+    `radial-gradient(circle at ${at(8)}, oklch(0.88 0.12 ${accent} / .8) 0, transparent ${spread(10, 26, 16)}%)`,
+    `radial-gradient(circle at ${at(5)}, oklch(0.78 0.17 ${near}) 0, transparent ${spread(11, 50, 18)}%)`,
+    `radial-gradient(circle at ${at(6)}, oklch(0.52 0.22 ${far}) 0, transparent ${spread(12, 55, 20)}%)`,
+    `oklch(0.63 0.2 ${base})`,
   ].join(", ");
 }
 

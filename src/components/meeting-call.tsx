@@ -24,7 +24,7 @@ const MirrorContext = createContext(true);
 
 function SpeakingBars({ level, active }: { level: number; active: boolean }) {
   const scale = (factor: number) => ({ transform: `scaleY(${active ? Math.min(1, 0.28 + level * factor) : 0.28})` });
-  return <span className={cn("speaking-bars", active && "is-active")} aria-hidden="true"><i style={scale(0.9)} /><i style={scale(1.6)} /><i style={scale(1.1)} /></span>;
+  return <span className={cn("speaking-bars", active && "is-active")} aria-hidden="true"><i style={scale(0.8)} /><i style={scale(1.7)} /><i style={scale(1.25)} /><i style={scale(0.95)} /></span>;
 }
 
 function ParticipantTile({ person, levels, pinned, compact, floating, onPin }: {
@@ -40,9 +40,8 @@ function ParticipantTile({ person, levels, pinned, compact, floating, onPin }: {
       <span className="tile-ring tile-ring-outer" aria-hidden="true" />
       <Avatar name={person.name} className="tile-avatar" />
     </div>}
-    <span className="tile-status">{person.isMuted ? <span className="tile-muted" title="Microphone off"><MicOff size={compact || floating ? 14 : 17} /></span> : <SpeakingBars level={level} active={speaking} />}</span>
     {person.handRaised && <span className="tile-hand" title="Hand raised"><Hand size={compact ? 14 : 17} /></span>}
-    <div className="tile-name">{poor && <SignalLow size={15} className="tile-signal" aria-label="Weak connection" />}<span>{person.isLocal ? "You" : person.name}</span></div>
+    <div className="tile-name">{person.isMuted ? <MicOff size={13} className="tile-name-muted" aria-label="Microphone off" /> : <SpeakingBars level={level} active={speaking} />}{poor && <SignalLow size={14} className="tile-signal" aria-label="Weak connection" />}<span>{person.isLocal ? "You" : person.name}</span></div>
     {!floating && <div className="tile-actions"><Tip label={pinned ? "Unpin" : `Pin ${person.isLocal ? "yourself" : person.name}`}><button aria-label={pinned ? "Unpin" : `Pin ${person.name}`} onClick={() => onPin(pinned ? null : person.id)}>{pinned ? <PinOff size={17} /> : <Pin size={17} />}</button></Tip></div>}
   </article>;
 }
