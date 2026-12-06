@@ -5,7 +5,7 @@
  * `releases/latest/download/<name>` always points at the newest build.
  */
 
-export const RELEASE_REPO = "AliArzavi/voice-chat";
+export const RELEASE_REPO = "AliArzavi/meetlane";
 export const RELEASES_URL = `https://github.com/${RELEASE_REPO}/releases`;
 
 export type PlatformId = "windows" | "mac" | "linux" | "android" | "ios" | "web";

@@ -6,9 +6,9 @@ test("release data keeps only known Orbit Meet files from GitHub", () => {
   const release = parseRelease({
     tag_name: "v0.2.0",
     published_at: "2026-12-05T10:00:00Z",
-    html_url: "https://github.com/AliArzavi/voice-chat/releases/tag/v0.2.0",
+    html_url: "https://github.com/AliArzavi/meetlane/releases/tag/v0.2.0",
     assets: [
-      { name: ASSETS.windowsSetup, size: 1_700_000, browser_download_url: `https://github.com/AliArzavi/voice-chat/releases/download/v0.2.0/${ASSETS.windowsSetup}` },
+      { name: ASSETS.windowsSetup, size: 1_700_000, browser_download_url: `https://github.com/AliArzavi/meetlane/releases/download/v0.2.0/${ASSETS.windowsSetup}` },
       { name: "something-else.zip", size: 1, browser_download_url: "https://github.com/x/y/z.zip" },
       { name: ASSETS.androidApk, size: 9, browser_download_url: "https://evil.example/app.apk" },
     ],
