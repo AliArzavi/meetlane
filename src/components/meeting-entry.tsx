@@ -86,7 +86,7 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
     <section className="home-hero" aria-labelledby="lobby-title">
       <div className="home-start">
         {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG, no resizing needed */}
-        <img className="home-illustration" src="/illustrations/meeting.svg" alt="" width={480} height={300} />
+        <img className="home-illustration" src="/illustrations/meeting.svg?v=2" alt="" width={520} height={320} />
         <h1 id="lobby-title">Video meetings that just work.</h1>
         <p className="home-lead">Start a meeting in one click and share the link. Clear voice, sharp video and screen sharing, right in your browser.</p>
         <div className="home-actions">

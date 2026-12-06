@@ -1,50 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" fill="none" stroke="#0B1028" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-  <!-- ground -->
-  <path d="M48 287h132M296 287h140"/>
-  <!-- shapes -->
-  <rect x="94" y="46" width="34" height="34" rx="9" transform="rotate(45 111 63)" fill="#FBBF24"/>
-  <circle cx="58" cy="150" r="9" fill="#C7CBFF"/>
-  <circle cx="430" cy="196" r="6" fill="#F9A8D4"/>
-  <!-- call card -->
-  <rect x="150" y="62" width="196" height="132" rx="16" fill="#EEF0FF"/>
-  <circle cx="167" cy="79" r="2.6" fill="#0B1028" stroke="none"/><circle cx="177" cy="79" r="2.6" fill="#0B1028" stroke="none"/><circle cx="187" cy="79" r="2.6" fill="#0B1028" stroke="none"/>
-  <rect x="164" y="92" width="94" height="86" rx="12" fill="#3E46F4"/>
-  <circle cx="211" cy="124" r="13" fill="#fff"/>
-  <path d="M188 172c2-16 12-24 23-24s21 8 23 24" fill="#fff"/>
-  <path d="M272 106h52M272 122h38M272 138h46"/>
-  <rect x="272" y="154" width="54" height="20" rx="10" fill="#0B1028"/>
-  <!-- microphone -->
-  <g transform="rotate(-16 246 250)">
-    <rect x="232" y="204" width="28" height="50" rx="14" fill="#C7CBFF"/>
-    <path d="M238 222h16M238 232h16M238 242h16" stroke-width="2"/>
-    <path d="M224 238c0 14 10 24 22 24s22-10 22-24"/>
-    <path d="M246 262v18"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 320" fill="none" stroke="#0B1028" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    .wave-arm { transform-origin: 324px 132px; animation: wave 2.4s ease-in-out infinite; }
+    .hello-arm { transform-origin: 430px 168px; animation: hello 1.8s ease-in-out infinite; }
+    .link { stroke-dasharray: 6 7; animation: flow 1.6s linear infinite; }
+    .sound path { animation: sound 1.8s ease-out infinite; }
+    .sound path:nth-child(2) { animation-delay: .3s; }
+    .twinkle { transform-origin: 470px 52px; animation: twinkle 2.8s ease-in-out infinite; }
+    @keyframes wave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-14deg); } }
+    @keyframes hello { 0%, 60%, 100% { transform: rotate(0); } 20% { transform: rotate(10deg); } 40% { transform: rotate(-6deg); } }
+    @keyframes flow { to { stroke-dashoffset: -26; } }
+    @keyframes sound { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+    @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(.75) rotate(20deg); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+
+  <!-- soft backdrop -->
+  <path d="M74 214c-26-62 14-148 98-170 70-18 104 14 168 6 74-8 134 30 132 104-2 66-40 108-120 120-70 10-112-8-170 4-62 12-90-14-108-64z" fill="#EEF0FF" stroke="none"/>
+
+  <!-- floating shapes -->
+  <circle cx="60" cy="118" r="10" fill="#C7CBFF"/>
+  <path d="M40 240a14 14 0 0 1 28 0z" fill="#F9A8D4" transform="rotate(-20 54 234)"/>
+  <g class="twinkle"><path d="M470 34c3 12 6 15 18 18-12 3-15 6-18 18-3-12-6-15-18-18 12-3 15-6 18-18z" fill="#FBBF24"/></g>
+  <circle cx="488" cy="238" r="6" fill="#3E46F4"/>
+
+  <!-- call card with offset shadow -->
+  <rect x="176" y="62" width="200" height="150" rx="18" fill="#0B1028"/>
+  <rect x="170" y="56" width="200" height="150" rx="18" fill="#fff"/>
+  <circle cx="188" cy="73" r="2.6" fill="#0B1028" stroke="none"/><circle cx="198" cy="73" r="2.6" fill="#0B1028" stroke="none"/><circle cx="208" cy="73" r="2.6" fill="#0B1028" stroke="none"/>
+  <path d="M332 73h22" stroke-width="2"/>
+  <!-- main video tile -->
+  <rect x="184" y="86" width="172" height="104" rx="12" fill="#3E46F4"/>
+  <!-- person in the call -->
+  <path d="M244 190c0-26 12-40 26-40s26 14 26 40" fill="#FBBF24"/>
+  <path d="M250 124c0-16 9-26 20-26s20 10 20 26v24h-40z" fill="#7C2D12"/>
+  <path d="M262 150v-10h16v10" fill="#E0AC69"/>
+  <circle cx="270" cy="126" r="16" fill="#E0AC69"/>
+  <path d="M254 122c2-10 8-16 16-16 9 0 15 6 16 16-6-4-12-6-18-6-5 0-10 2-14 6z" fill="#7C2D12"/>
+  <!-- waving arm reaches past the edge of the call -->
+  <g class="wave-arm">
+    <path d="M292 168c14-6 24-18 32-36l14-34" stroke="#0B1028" stroke-width="12"/>
+    <path d="M292 168c14-6 24-18 32-36l14-34" stroke="#E0AC69" stroke-width="7"/>
+    <circle cx="340" cy="92" r="7" fill="#E0AC69"/>
   </g>
-  <path d="M226 287h48"/>
-  <!-- person A: holding a phone -->
-  <path d="M104 214 98 281M120 214l6 67" stroke="#0B1028" stroke-width="14"/>
-  <path d="M104 214 98 281M120 214l6 67" stroke="#C7CBFF" stroke-width="9"/>
-  <rect x="84" y="279" width="20" height="8" rx="4" fill="#0B1028"/><rect x="120" y="279" width="20" height="8" rx="4" fill="#0B1028"/>
-  <path d="M92 158c0-8 6-12 12-12h16c6 0 12 4 12 12l-4 62H96z" fill="#FBBF24"/>
-  <path d="M95 162 88 208" stroke="#0B1028" stroke-width="12"/><path d="M95 162 88 208" stroke="#C68642" stroke-width="7"/>
-  <path d="M128 162l16 22 10-26" stroke="#0B1028" stroke-width="12"/><path d="M128 162l16 22 10-26" stroke="#C68642" stroke-width="7"/>
-  <rect x="148" y="128" width="15" height="25" rx="3.5" fill="#0B1028" transform="rotate(12 155 140)"/><rect x="151" y="132" width="9" height="15" rx="1.5" fill="#3E46F4" stroke="none" transform="rotate(12 155 140)"/>
-  <path d="M106 140v8h10v-8" fill="#C68642"/>
-  <circle cx="111" cy="126" r="15" fill="#C68642"/>
-  <path d="M96 124c0-10 7-16 15-16s15 6 15 14c-6-1-11-4-14-8-3 5-9 9-16 10z" fill="#0B1028"/>
-  <circle cx="111" cy="104" r="8" fill="#0B1028"/>
-  <!-- person B: waving -->
-  <path d="M362 214l-12 67M378 214l14 66" stroke="#0B1028" stroke-width="14"/>
-  <path d="M362 214l-12 67M378 214l14 66" stroke="#fff" stroke-width="9"/>
-  <rect x="336" y="279" width="20" height="8" rx="4" fill="#0B1028"/><rect x="386" y="278" width="20" height="8" rx="4" fill="#0B1028" transform="rotate(8 396 282)"/>
-  <path d="M352 160c0-8 6-12 12-12h14c6 0 12 4 12 12l-2 60h-34z" fill="#3E46F4"/>
-  <path d="M356 164l-8 44" stroke="#0B1028" stroke-width="12"/><path d="M356 164l-8 44" stroke="#8D5524" stroke-width="7"/>
-  <path d="M386 162l14-30 2-14" stroke="#0B1028" stroke-width="12"/><path d="M386 162l14-30 2-14" stroke="#8D5524" stroke-width="7"/>
-  <path d="M396 112l-2-8M402 110v-9M408 112l3-7" stroke-width="2.2"/>
-  <path d="M365 142v8h10v-8" fill="#8D5524"/>
-  <circle cx="370" cy="128" r="15" fill="#8D5524"/>
-  <path d="M355 126c-1-11 6-18 15-18 9 0 16 6 15 16-5-4-11-6-17-5-6 1-10 4-13 7z" fill="#0B1028"/>
+  <!-- picture in picture -->
+  <rect x="320" y="164" width="72" height="54" rx="10" fill="#C7CBFF"/>
+  <circle cx="356" cy="185" r="9" fill="#fff"/>
+  <path d="M340 214c1-10 8-16 16-16s15 6 16 16" fill="#fff"/>
+
+  <!-- the link travelling from the phone to the call -->
+  <path class="link" d="M160 134C146 98 146 62 172 52"/>
+  <rect x="133" y="66" width="30" height="20" rx="10" fill="#fff" stroke-width="2"/>
+  <path d="M143 76h10M141 76a3 3 0 0 1 3-3h2M155 76a3 3 0 0 1-3 3h-2" stroke-width="2"/>
+
+  <!-- person A: shares the link from her phone -->
+  <path d="M92 300h96"/>
+  <path d="M118 226l-6 66M134 226l6 66" stroke="#0B1028" stroke-width="14"/>
+  <path d="M118 226l-6 66M134 226l6 66" stroke="#0B1028" stroke-width="14"/>
+  <path d="M118 226l-6 66M134 226l6 66" stroke="#3E46F4" stroke-width="9"/>
+  <ellipse cx="108" cy="295" rx="11" ry="5" fill="#0B1028"/><ellipse cx="146" cy="295" rx="11" ry="5" fill="#0B1028"/>
+  <path d="M106 168c0-9 7-14 14-14h14c7 0 14 5 14 14l-4 64h-34z" fill="#fff"/>
+  <path d="M118 154l8 10 8-10" stroke-width="2"/>
+  <path d="M109 172l-8 26 6 22" stroke="#0B1028" stroke-width="12"/><path d="M109 172l-8 26 6 22" stroke="#8D5524" stroke-width="7"/>
+  <path d="M144 172l10 22 4-30" stroke="#0B1028" stroke-width="12"/><path d="M144 172l10 22 4-30" stroke="#8D5524" stroke-width="7"/>
+  <rect x="150" y="140" width="15" height="25" rx="3.5" fill="#0B1028" transform="rotate(10 157 152)"/>
+  <rect x="153" y="144" width="9" height="15" rx="1.5" fill="#FBBF24" stroke="none" transform="rotate(10 157 152)"/>
+  <path d="M120 146v8h12v-8" fill="#8D5524"/>
+  <circle cx="126" cy="132" r="15" fill="#8D5524"/>
+  <circle cx="113" cy="118" r="8" fill="#0B1028"/>
+  <path d="M111 130c0-12 7-19 15-19 9 0 16 7 15 17-7 0-13-3-17-8-3 5-8 9-13 10z" fill="#0B1028"/>
+
+  <!-- microphone with sound -->
+  <g transform="rotate(-14 262 262)">
+    <rect x="249" y="222" width="26" height="46" rx="13" fill="#FBBF24"/>
+    <path d="M255 238h14M255 247h14M255 256h14" stroke-width="2"/>
+    <path d="M241 254c0 13 9 22 21 22s21-9 21-22"/>
+    <path d="M262 276v14"/>
+  </g>
+  <path d="M240 300h50"/>
+  <g class="sound"><path d="M296 236c6 6 6 18 0 24" stroke-width="2.2"/><path d="M306 228c11 10 11 30 0 40" stroke-width="2.2"/></g>
+
+  <!-- person B: says hi -->
+  <path d="M360 300h112"/>
+  <path d="M412 226l-12 66M428 226l14 64" stroke="#0B1028" stroke-width="14"/>
+  <path d="M412 226l-12 66M428 226l14 64" stroke="#FBBF24" stroke-width="9"/>
+  <ellipse cx="396" cy="295" rx="11" ry="5" fill="#0B1028"/><ellipse cx="448" cy="294" rx="11" ry="5" fill="#0B1028"/>
+  <path d="M400 170c0-9 7-14 14-14h14c7 0 14 5 14 14l-2 62h-38z" fill="#C7CBFF"/>
+  <path d="M404 176l-10 28 6 18" stroke="#0B1028" stroke-width="12"/><path d="M404 176l-10 28 6 18" stroke="#E0AC69" stroke-width="7"/>
+  <g class="hello-arm">
+    <path d="M436 172l12-28-2-22" stroke="#0B1028" stroke-width="12"/><path d="M436 172l12-28-2-22" stroke="#E0AC69" stroke-width="7"/>
+    <circle cx="446" cy="116" r="6.5" fill="#E0AC69"/>
+  </g>
+  <path d="M414 148v8h12v-8" fill="#E0AC69"/>
+  <circle cx="420" cy="134" r="15" fill="#E0AC69"/>
+  <path d="M404 132c-2-13 6-20 16-20 11 0 18 7 16 19-3-5-9-8-15-8-8 0-13 4-17 9z" fill="#0B1028"/>
   <!-- chat bubble -->
-  <path d="M414 66h36a10 10 0 0 1 10 10v14a10 10 0 0 1-10 10h-22l-10 9v-9h-4a10 10 0 0 1-10-10V76a10 10 0 0 1 10-10z" fill="#fff"/>
-  <circle cx="422" cy="83" r="2.6" fill="#0B1028" stroke="none"/><circle cx="432" cy="83" r="2.6" fill="#0B1028" stroke="none"/><circle cx="442" cy="83" r="2.6" fill="#0B1028" stroke="none"/>
+  <path d="M456 78h28a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10h-18l-10 9v-9a10 10 0 0 1-10-10V88a10 10 0 0 1 10-10z" fill="#fff"/>
+  <text x="470" y="100" fill="#0B1028" stroke="none" font-family="Instrument Sans, Segoe UI, sans-serif" font-size="15" font-weight="700" text-anchor="middle">Hi!</text>
 </svg>
