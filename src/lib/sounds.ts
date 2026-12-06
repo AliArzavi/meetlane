@@ -30,7 +30,7 @@ const SAMPLES: Record<number, string> = {
 };
 
 /** Notes in D major, as MIDI numbers. */
-const N = { A4: 69, D5: 74, E5: 76, Fs5: 78, A5: 81, B5: 83, D6: 86 };
+const N = { A4: 69, B4: 71, D5: 74, E5: 76, Fs5: 78, A5: 81, B5: 83, Cs6: 85, D6: 86 };
 
 interface Note {
   /** MIDI note number. */
@@ -41,6 +41,8 @@ interface Note {
   length?: number;
   /** How hard the key is played, 0–1. */
   velocity?: number;
+  /** Optional darker tone (low-pass cutoff in Hz), e.g. for a muffled note. */
+  cutoff?: number;
 }
 
 interface Design { length: number; level: number; notes: Note[] }
@@ -49,16 +51,22 @@ interface Design { length: number; level: number; notes: Note[] }
 const DESIGNS: Record<UiSound, Design> = {
   join: { length: 1.3, level: 0.85, notes: [{ midi: N.D5, length: 0.9, velocity: 0.7 }, { midi: N.A5, at: 0.11, length: 1, velocity: 0.8 }] },
   leave: { length: 1.3, level: 0.8, notes: [{ midi: N.A5, length: 0.9, velocity: 0.7 }, { midi: N.D5, at: 0.11, length: 1, velocity: 0.75 }] },
-  unmute: { length: 0.7, level: 0.6, notes: [{ midi: N.A5, length: 0.4, velocity: 0.65 }] },
-  mute: { length: 0.7, level: 0.55, notes: [{ midi: N.E5, length: 0.4, velocity: 0.6 }] },
+  // Mic on: a quick grace note flicking up into a crisp high note.
+  unmute: { length: 0.6, level: 0.6, notes: [{ midi: N.A5, length: 0.05, velocity: 0.45 }, { midi: N.D6, at: 0.035, length: 0.28, velocity: 0.7 }] },
+  // Mic off: a quick flick down into a low, muffled note.
+  mute: { length: 0.6, level: 0.6, notes: [{ midi: N.E5, length: 0.05, velocity: 0.45, cutoff: 3000 }, { midi: N.A4, at: 0.035, length: 0.26, velocity: 0.7, cutoff: 1800 }] },
   personJoined: { length: 1.1, level: 0.55, notes: [{ midi: N.Fs5, length: 0.7, velocity: 0.6 }, { midi: N.B5, at: 0.1, length: 0.8, velocity: 0.7 }] },
   personLeft: { length: 1.1, level: 0.5, notes: [{ midi: N.B5, length: 0.7, velocity: 0.6 }, { midi: N.Fs5, at: 0.1, length: 0.8, velocity: 0.65 }] },
-  message: { length: 0.9, level: 0.55, notes: [{ midi: N.D6, length: 0.55, velocity: 0.65 }] },
-  hand: { length: 1.3, level: 0.65, notes: [{ midi: N.A5, length: 1.05, velocity: 0.75 }] },
+  // Message: the same high note tapped twice, like a doorbell "ding-ding".
+  message: { length: 0.8, level: 0.55, notes: [{ midi: N.B5, length: 0.09, velocity: 0.6 }, { midi: N.B5, at: 0.12, length: 0.45, velocity: 0.55 }] },
+  // Raised hand: a soft rolled chord that rings (the only chord, so it stands out).
+  hand: { length: 1.5, level: 0.62, notes: [{ midi: N.D5, length: 1.2, velocity: 0.55 }, { midi: N.Fs5, at: 0.03, length: 1.2, velocity: 0.55 }, { midi: N.A5, at: 0.06, length: 1.2, velocity: 0.6 }, { midi: N.D6, at: 0.09, length: 1.2, velocity: 0.65 }] },
   knock: { length: 1.1, level: 0.7, notes: [{ midi: N.A4, length: 0.14, velocity: 0.7 }, { midi: N.A4, at: 0.17, length: 0.14, velocity: 0.65 }, { midi: N.E5, at: 0.34, length: 0.6, velocity: 0.65 }] },
-  presentStart: { length: 1.1, level: 0.6, notes: [{ midi: N.A5, length: 0.6, velocity: 0.6 }, { midi: N.D6, at: 0.1, length: 0.75, velocity: 0.7 }] },
-  presentStop: { length: 1.1, level: 0.55, notes: [{ midi: N.D6, length: 0.6, velocity: 0.6 }, { midi: N.A5, at: 0.1, length: 0.75, velocity: 0.65 }] },
-  reaction: { length: 0.6, level: 0.4, notes: [{ midi: N.B5, length: 0.25, velocity: 0.5 }] },
+  // Presenting: a quick three-note run up; stopping runs back down.
+  presentStart: { length: 1, level: 0.58, notes: [{ midi: N.Fs5, length: 0.08, velocity: 0.5 }, { midi: N.A5, at: 0.055, length: 0.08, velocity: 0.55 }, { midi: N.Cs6, at: 0.11, length: 0.6, velocity: 0.65 }] },
+  presentStop: { length: 1, level: 0.55, notes: [{ midi: N.Cs6, length: 0.08, velocity: 0.5 }, { midi: N.A5, at: 0.055, length: 0.08, velocity: 0.55 }, { midi: N.Fs5, at: 0.11, length: 0.6, velocity: 0.6 }] },
+  // Reaction: one tiny, very short high "plink".
+  reaction: { length: 0.35, level: 0.42, notes: [{ midi: N.D6, length: 0.07, velocity: 0.5 }] },
 };
 
 /* ───────────── Loading the recordings ───────────── */
@@ -91,7 +99,7 @@ async function render(sound: UiSound, samples: Map<number, AudioBuffer>): Promis
   const ctx = new OfflineAudioContext(2, Math.ceil(RATE * design.length), RATE);
 
   for (const note of design.notes) {
-    const { midi, at = 0, length = 0.6, velocity = 0.7 } = note;
+    const { midi, at = 0, length = 0.6, velocity = 0.7, cutoff } = note;
     const { buffer, rate } = nearest(samples, midi);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -99,7 +107,7 @@ async function render(sound: UiSound, samples: Map<number, AudioBuffer>): Promis
     // Softer touch is quieter and a little darker, like a real key.
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.value = 3500 + velocity * 9000;
+    tone.frequency.value = cutoff ?? 3500 + velocity * 9000;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(velocity ** 1.4, at);
     // The damper: the note stops softly, the way a released key does.
