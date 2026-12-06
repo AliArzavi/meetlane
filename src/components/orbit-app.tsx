@@ -636,7 +636,8 @@ export function OrbitApp() {
     {connected && <ControlBar clock={meetingClock} meetingName={activeRoom.name} microphoneEnabled={voice.microphoneEnabled} cameraEnabled={voice.cameraEnabled} deafened={voice.deafened} audioBlocked={voice.audioBlocked} screenSharing={voice.screenSharing} handRaised={voice.handRaised} panel={panel} unread={unread} participantCount={voice.participants.length} savedCount={saved.length} waitingCount={isHost ? joinRequests.length : 0}
       trayOpen={trayOpen} onTray={() => setTrayOpen((open) => !open)} hints={settings.shortcutsEnabled ? Object.fromEntries(SHORTCUT_ACTIONS.map(({ action }) => [action, formatCombo(settings.shortcuts[action]).join("+")])) : {}}
       onMic={toggleMic} onCamera={toggleCamera} onVideoSettings={() => openSettings("video")} onAudioSettings={() => openSettings("audio")} onSound={toggleSound} onPresent={togglePresent} onHand={toggleHand} onReaction={voice.sendReaction} onLeave={() => void leave()} onPanel={togglePanel} onSettings={() => openSettings()} onHelp={() => setDialog("help")} onSaved={() => setDialog("saved")}
-      miniWindow={desktopApp ? miniWindow : undefined} onMiniWindow={toggleMiniWindow} />}
+      miniWindow={desktopApp ? miniWindow : undefined} onMiniWindow={toggleMiniWindow}
+      devices={{ inputDeviceId: settings.inputDeviceId, outputDeviceId: settings.outputDeviceId, cameraDeviceId: settings.cameraDeviceId }} onDeviceChange={updateSettings} />}
     <CreateRoomDialog open={dialog === "create"} onOpenChange={(open) => !open && setDialog(null)} onCreate={handleCreate} />
     <InviteDialog open={dialog === "invite" && Boolean(activeRoom.id)} onOpenChange={(open) => !open && setDialog(null)} inviteUrl={inviteUrl} roomName={activeRoom.name} preview={preview} />
     <SettingsDialog open={dialog === "settings"} onOpenChange={(open) => !open && setDialog(null)} initialTab={settingsTab} inCall={connected} displayName={displayName} onDisplayNameChange={(name) => {

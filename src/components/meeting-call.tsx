@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  Check, ChevronUp, CircleHelp, Copy, Hand, Headphones, HeadphoneOff, Info, Keyboard, Link2, LockKeyhole,
+  Check, ChevronDown, ChevronUp, CircleHelp, Copy, Hand, Headphones, HeadphoneOff, Info, Keyboard, Link2, LockKeyhole,
   Maximize2, MessageSquareText, Mic, MicOff, Minimize2, Monitor, MonitorUp, MoreVertical, PhoneOff, Pin, PinOff,
   Bookmark, Crown, PictureInPicture2, DoorOpen, LoaderCircle, Settings2, ShieldCheck, SignalLow, Smile, UserMinus, UserPlus, Users, Video, VideoOff, Volume2, X,
 } from "lucide-react";
@@ -136,6 +136,9 @@ export function ControlBar(props: {
   onLeave: () => void; onPanel: (panel: CallPanel) => void; onSettings: () => void; onHelp: () => void; onSaved: () => void;
   /** Desktop app only: the small always-on-top window. Undefined in the browser. */
   miniWindow?: boolean; onMiniWindow?: () => void;
+  /** Chosen devices, and a way to switch them without leaving the call. */
+  devices: { inputDeviceId: string; outputDeviceId: string; cameraDeviceId: string };
+  onDeviceChange: (patch: Partial<{ inputDeviceId: string; outputDeviceId: string; cameraDeviceId: string }>) => void;
 }) {
   const { trayOpen, hints } = props;
   const tip = (label: string, action: ShortcutAction) => hints[action] ? `${label} (${hints[action]})` : label;
@@ -159,16 +162,56 @@ export function ControlBar(props: {
 
   const menu = (action: () => void) => () => { setMenuOpen(false); action(); };
 
+  // Device panel above the buttons (like Meet): opened by the small arrows next to mic and camera.
+  const [devicePanel, setDevicePanel] = useState<"audio" | "video" | null>(null);
+  const [mediaDevices, setMediaDevices] = useState<MediaDeviceInfo[]>([]);
+  useEffect(() => {
+    if (!devicePanel || !navigator.mediaDevices?.enumerateDevices) return;
+    const refresh = () => { void navigator.mediaDevices.enumerateDevices().then(setMediaDevices).catch(() => {}); };
+    refresh();
+    navigator.mediaDevices.addEventListener?.("devicechange", refresh);
+    const outside = (event: PointerEvent) => { if (!(event.target as HTMLElement).closest(".control-dock")) setDevicePanel(null); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setDevicePanel(null); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      navigator.mediaDevices.removeEventListener?.("devicechange", refresh);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [devicePanel]);
+  const outputSupported = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
+  const listOf = (kind: MediaDeviceKind) => mediaDevices.filter((device) => device.kind === kind && device.deviceId && device.deviceId !== "default");
+  const devicePicker = (icon: ReactNode, label: string, kind: MediaDeviceKind, value: string, onChange: (id: string) => void, disabled = false) => {
+    const list = listOf(kind);
+    return <label className="dock-select" title={label}>
+      {icon}<span className="sr-only">{label}</span>
+      <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+        <option value="default">{list.some((device) => device.label) ? `Default ${label.toLowerCase()}` : label}</option>
+        {list.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `${label} ${index + 1}`}</option>)}
+      </select>
+      <ChevronDown size={15} aria-hidden="true" />
+    </label>;
+  };
+
   return <footer className="control-bar">
     {trayOpen && <div className="reaction-tray" role="toolbar" aria-label="Send a reaction">{REACTION_EMOJIS.map((emoji) => <button key={emoji} aria-label={`Send ${emoji}`} onClick={() => props.onReaction(emoji)}>{emoji}</button>)}</div>}
     <div className="control-details"><span>{props.clock}</span><span className="control-divider" aria-hidden="true" /><span className="control-name">{props.meetingName}</span></div>
+    <div className={cn("control-dock", devicePanel && "has-devices")}>
+    {devicePanel && <div className="dock-devices" role="group" aria-label={devicePanel === "audio" ? "Audio devices" : "Camera"}>
+      {devicePanel === "audio" ? <>
+        {devicePicker(<Mic size={16} />, "Microphone", "audioinput", props.devices.inputDeviceId, (id) => props.onDeviceChange({ inputDeviceId: id }))}
+        {devicePicker(<Volume2 size={16} />, "Speaker", "audiooutput", props.devices.outputDeviceId, (id) => props.onDeviceChange({ outputDeviceId: id }), !outputSupported)}
+      </> : devicePicker(<Video size={16} />, "Camera", "videoinput", props.devices.cameraDeviceId, (id) => props.onDeviceChange({ cameraDeviceId: id }))}
+      <Tip label={devicePanel === "audio" ? "Audio settings" : "Video settings"}><button className="dock-gear" aria-label={devicePanel === "audio" ? "Audio settings" : "Video settings"} onClick={() => { setDevicePanel(null); if (devicePanel === "audio") props.onAudioSettings(); else props.onVideoSettings(); }}><Settings2 size={18} /></button></Tip>
+    </div>}
     <div className="control-center">
       <div className={cn("split-control", !props.microphoneEnabled && "is-off")}>
-        <Tip label="Audio settings"><button className="split-caret" aria-label="Audio settings" onClick={props.onAudioSettings}><ChevronUp size={18} /></button></Tip>
+        <Tip label="Microphone and speaker"><button className={cn("split-caret", devicePanel === "audio" && "is-open")} aria-label="Choose microphone and speaker" aria-expanded={devicePanel === "audio"} onClick={() => setDevicePanel(devicePanel === "audio" ? null : "audio")}><ChevronUp size={18} /></button></Tip>
         <Tip label={tip(props.microphoneEnabled ? "Turn off microphone" : "Turn on microphone", "mic")}><button className="round-control" aria-pressed={!props.microphoneEnabled} aria-label={props.microphoneEnabled ? "Turn off microphone" : "Turn on microphone"} onClick={props.onMic}>{props.microphoneEnabled ? <Mic size={21} /> : <MicOff size={21} />}</button></Tip>
       </div>
       <div className={cn("split-control", !props.cameraEnabled && "is-off")}>
-        <Tip label="Video settings"><button className="split-caret" aria-label="Video settings" onClick={props.onVideoSettings}><ChevronUp size={18} /></button></Tip>
+        <Tip label="Camera"><button className={cn("split-caret", devicePanel === "video" && "is-open")} aria-label="Choose camera" aria-expanded={devicePanel === "video"} onClick={() => setDevicePanel(devicePanel === "video" ? null : "video")}><ChevronUp size={18} /></button></Tip>
         <Tip label={tip(props.cameraEnabled ? "Turn off camera" : "Turn on camera", "camera")}><button className="round-control" aria-pressed={!props.cameraEnabled} aria-label={props.cameraEnabled ? "Turn off camera" : "Turn on camera"} onClick={props.onCamera}>{props.cameraEnabled ? <Video size={21} /> : <VideoOff size={21} />}</button></Tip>
       </div>
       <Tip label={tip(soundOff ? "Turn on sound" : "Turn off sound", "sound")}><button className={cn("round-control desktop-control", soundOff && "is-off")} aria-pressed={soundOff} aria-label={soundOff ? "Turn on sound" : "Turn off sound"} onClick={props.onSound}>{soundOff ? <HeadphoneOff size={21} /> : <Headphones size={21} />}</button></Tip>
@@ -192,6 +235,7 @@ export function ControlBar(props: {
         </div>}
       </div>
       <Tip label="Leave call"><button className="leave-control" aria-label="Leave call" onClick={props.onLeave}><PhoneOff size={20} /><span className="leave-label">Leave</span></button></Tip>
+    </div>
     </div>
     <div className="control-side">
       <Tip label="Meeting details"><button className={cn("side-control", props.panel === "info" && "is-active")} aria-pressed={props.panel === "info"} aria-label="Meeting details" onClick={() => props.onPanel("info")}><Info size={22} /></button></Tip>
