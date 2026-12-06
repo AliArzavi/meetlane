@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Bridge to the Orbit Meet desktop app (Tauri, see desktop/).
+ * Bridge to the Meetlane desktop app (Tauri, see desktop/).
  *
  * In a normal browser every call here is a no-op, so the web version is unchanged.
  * Inside the desktop app, Tauri exposes `window.__TAURI__` to this site only, and
@@ -43,7 +43,7 @@ function tauri(): TauriGlobal | null {
   return (window as unknown as { __TAURI__?: TauriGlobal }).__TAURI__ ?? null;
 }
 
-/** Inside any Orbit Meet app (computer or phone), as opposed to a browser tab. */
+/** Inside any Meetlane app (computer or phone), as opposed to a browser tab. */
 export function isNativeApp() {
   return tauri() !== null;
 }

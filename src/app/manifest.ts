@@ -2,12 +2,12 @@ import type { MetadataRoute } from "next";
 
 export const dynamic = "force-static";
 
-/** Makes Orbit Meet installable: "Add to Home Screen" on iPhone, "Install app" on Android and in Chrome/Edge. */
+/** Makes Meetlane installable: "Add to Home Screen" on iPhone, "Install app" on Android and in Chrome/Edge. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Orbit Meet",
-    short_name: "Orbit Meet",
+    name: "Meetlane",
+    short_name: "Meetlane",
     description: "Crystal-clear voice and video meetings, screen sharing and chat.",
     start_url: "/",
     scope: "/",

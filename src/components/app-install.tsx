@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-/** Registers the offline-page service worker so Orbit Meet can be installed as an app. */
+/** Registers the offline-page service worker so Meetlane can be installed as an app. */
 export function AppInstall() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;

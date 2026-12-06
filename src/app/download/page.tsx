@@ -4,8 +4,8 @@ import { getLatestRelease } from "@/lib/releases";
 import "./download.css";
 
 export const metadata: Metadata = {
-  title: "Download Orbit Meet — Windows, Mac, Linux, Android & iPhone",
-  description: "Get Orbit Meet for your computer and phone: crystal-clear voice and video meetings with system-wide mute, push-to-talk, a tray icon and notifications.",
+  title: "Download Meetlane — Windows, Mac, Linux, Android & iPhone",
+  description: "Get Meetlane for your computer and phone: crystal-clear voice and video meetings with system-wide mute, push-to-talk, a tray icon and notifications.",
 };
 
 export default async function Download() {

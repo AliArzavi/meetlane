@@ -19,7 +19,7 @@ import { DESKTOP_EVENTS, desktop, isDesktopApp, isNativeApp } from "@/lib/deskto
 import { LeftMeeting, MeetingLobby, MeetingPrejoin } from "./meeting-entry";
 import { ChatPanelBody } from "./chat-panel";
 import { AdmitCard, CallStage, ControlBar, InfoPanel, MeetingReadyCard, PeoplePanel, SidePanel, type CallPanel, type HostTools } from "./meeting-call";
-import { Avatar, OrbitLogo, Tip, clockLabel } from "./meeting-ui";
+import { Avatar, BrandLogo, Tip, clockLabel } from "./meeting-ui";
 import { CreateRoomDialog, HelpDialog, InviteDialog, PresentDialog, SettingsDialog, type SettingsTab } from "./orbit-dialogs";
 import { DEFAULT_SETTINGS, SHORTCUT_ACTIONS, comboFromEvent, formatCombo, readSettings, type MeetingSettings, type ShortcutAction } from "@/lib/settings";
 import { Dialog } from "./ui/dialog";
@@ -246,7 +246,7 @@ export function OrbitApp() {
     setLeft(true);
     setPanel(null);
     notify(voice.removedByHost ? "The host removed you from the call." : "You were disconnected from the call.", "error");
-    void desktop.notify("Orbit Meet", voice.removedByHost ? "The host removed you from the call." : "You were disconnected from the call.");
+    void desktop.notify("Meetlane", voice.removedByHost ? "The host removed you from the call." : "You were disconnected from the call.");
   }, [connected, notify, voice.removedByHost]);
 
   // Join / leave / hand-raise notices with sounds, like a real meeting room.
@@ -606,7 +606,7 @@ export function OrbitApp() {
     <a className="skip-link" href="#meeting-stage">Skip to meeting</a>
     {!connected && <header className="meet-header">
       <div className="meet-brand">
-        {activeRoom.id ? <button className="brand-link" aria-label="Orbit home" onClick={goHome}><OrbitLogo /><span>Orbit <b>Meet</b></span></button> : <span className="brand-link"><OrbitLogo /><span>Orbit <b>Meet</b></span></span>}
+        {activeRoom.id ? <button className="brand-link" aria-label="Meetlane home" onClick={goHome}><BrandLogo /></button> : <span className="brand-link"><BrandLogo /></span>}
         {activeRoom.id && view === "prejoin" && <button className="meeting-switcher" onClick={() => setDialog("explore")}><span>{activeRoom.name}</span><ChevronDown size={15} /></button>}
       </div>
       <div className="meet-header-actions">
@@ -654,7 +654,7 @@ export function OrbitApp() {
     <Dialog open={dialog === "search"} onOpenChange={(open) => !open && setDialog(null)} title="Search" description="Find a meeting or a message."><div className="global-search"><Search size={19} /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search meetings and messages" aria-label="Search rooms and messages" /></div><div className="search-results"><span className="results-label">MEETINGS</span>{filteredRooms.map((room) => <button key={room.id} className="search-result" onClick={() => { void selectRoom(room); setDialog(null); }}><Volume2 size={18} /><div><strong>{room.name}</strong><span>{room.description}</span></div><ArrowUpRight size={15} /></button>)}{filteredMessages.length > 0 && <span className="results-label">MESSAGES</span>}{filteredMessages.map((message) => <button key={message.id} className="search-result" onClick={() => { setPanel("chat"); setDialog(null); }}><MessageSquareText size={17} /><div><strong>{message.author}</strong><span>{message.body}</span></div></button>)}{!filteredRooms.length && !filteredMessages.length && <p className="empty-dialog">No results. Try another word.</p>}</div></Dialog>
     <Dialog open={dialog === "saved"} onOpenChange={(open) => !open && setDialog(null)} title="Saved messages" description="Messages you’ve kept for later."><div className="saved-messages">{saved.length ? saved.map((message) => <article key={message.id}><Bookmark size={17} /><div><strong>{message.author}</strong><p dir="auto">{message.body}</p><ChatTime date={message.createdAt} /></div><button className="icon-button" aria-label="Remove saved message" onClick={() => toggleSaved(message)}><X size={15} /></button></article>) : <div className="dialog-empty-art"><Bookmark size={25} /><p>Save a message from the chat to find it here.</p></div>}</div></Dialog>
     <Dialog open={dialog === "explore"} onOpenChange={(open) => !open && setDialog(null)} title="Your meetings" description="Choose a meeting or start a new one."><div className="explore-rooms">{rooms.map((room) => <button key={room.id} onClick={() => { void selectRoom(room); setDialog(null); }}><span className="explore-room-icon">{room.isPrivate ? <LockKeyhole size={20} /> : <Volume2 size={20} />}</span><div><strong>{room.name}</strong><p>{room.description}</p></div>{activeRoom.id === room.id ? <Check size={18} /> : <ArrowUpRight size={18} />}</button>)}<button className="explore-create" onClick={() => setDialog("create")}><Plus size={20} /><strong>New meeting</strong></button></div></Dialog>
-    {updateAvailable && <div className="update-banner" role="status"><Sparkles size={16} /><span>A new version of Orbit Meet is ready.</span><button onClick={() => window.location.reload()}>{connected ? "Reload (leaves the call)" : "Reload"}</button><button className="update-dismiss" aria-label="Later" onClick={() => setUpdateAvailable(false)}><X size={15} /></button></div>}
+    {updateAvailable && <div className="update-banner" role="status"><Sparkles size={16} /><span>A new version of Meetlane is ready.</span><button onClick={() => window.location.reload()}>{connected ? "Reload (leaves the call)" : "Reload"}</button><button className="update-dismiss" aria-label="Later" onClick={() => setUpdateAvailable(false)}><X size={15} /></button></div>}
     {toast && <div key={toast.id} className={cn("toast", toast.type === "error" && "toast-error")} role={toast.type === "error" ? "alert" : "status"}>{toast.type === "error" ? <TriangleAlert size={18} /> : toast.type === "info" ? <MessageSquareText size={18} /> : <Check size={18} />}<span>{toast.text}</span><button aria-label="Dismiss notification" onClick={() => setToast(null)}><X size={15} /></button></div>}
   </div></Tooltip.Provider>;
 }

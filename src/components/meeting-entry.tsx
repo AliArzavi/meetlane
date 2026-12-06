@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
-  ArrowRight, AudioLines, CalendarPlus, ChevronDown, Keyboard, Link2, LoaderCircle, LockKeyhole, Mic, MicOff,
-  MonitorUp, MoreVertical, Plus, Radio, ShieldCheck, Sparkles, Video, VideoOff, Volume2, Zap,
+  CalendarPlus, ChevronDown, Hand, Keyboard, LoaderCircle, LockKeyhole, Mic, MicOff,
+  Link2, MonitorUp, MoreVertical, PhoneOff, Plus, Radio, ShieldCheck, Sparkles, Video, VideoOff, Volume2, Zap,
 } from "lucide-react";
 import type { MeetingSettings } from "@/lib/settings";
 import type { OrbitRoom } from "@/lib/backend";
@@ -12,30 +12,24 @@ import { Avatar } from "./meeting-ui";
 
 /* ───────────────────────── Home ───────────────────────── */
 
-const SLIDES = [
-  { title: "Get a link you can share", text: "Click New meeting to get a link you can send to people you want to meet with.", icon: Link2 },
-  { title: "Crystal-clear voice", text: "Wideband audio with noise cancellation, tuned for talking — not for typing.", icon: AudioLines },
-  { title: "Present in one click", text: "Share a tab, a window or your whole screen, with sound, in sharp 1080p.", icon: MonitorUp },
-];
-
-const ORBITERS = [
-  { name: "Sara Kim", angle: 0 },
-  { name: "Leo Grant", angle: 90 },
-  { name: "Mina Rahimi", angle: 180 },
-  { name: "Tom Ade", angle: 270 },
-];
-
-function HeroArt({ slide }: { slide: number }) {
-  return <div className="hero-art" aria-hidden="true">
-    <div className="hero-glow" />
-    <div className="hero-ring hero-ring-1" />
-    <div className="hero-ring hero-ring-2" />
-    <div className="hero-orbit">{ORBITERS.map((person, index) => <span key={person.name} className="hero-orbiter" style={{ "--angle": `${person.angle}deg`, "--delay": `${index * -0.6}s` } as CSSProperties}>
-      <span className={cn("hero-person", index === slide % ORBITERS.length && "is-talking")}><Avatar name={person.name} size={54} /></span>
-    </span>)}</div>
-    <div className="hero-core">
-      <span className="hero-pulse" /><span className="hero-pulse hero-pulse-2" />
-      <span className="hero-core-button">{(() => { const Icon = SLIDES[slide].icon; return <Icon size={34} />; })()}</span>
+/** A still of a Meetlane call: what you get when you press New meeting. */
+function RoomPreview() {
+  return <div className="room-preview" aria-hidden="true">
+    <div className="rp-top"><span>Weekly design review</span><span className="rp-time">24:18</span></div>
+    <div className="rp-stage">
+      <div className="rp-tile rp-main is-speaking">
+        <span className="rp-ring"><Avatar name="Sara Kim" size={72} /></span>
+        <span className="rp-name">Sara Kim</span>
+      </div>
+      <div className="rp-lane">
+        <div className="rp-tile"><Avatar name="Leo Grant" size={34} /><span className="rp-name"><MicOff size={11} />Leo</span></div>
+        <div className="rp-tile"><Avatar name="Mina Rahimi" size={34} /><span className="rp-name">Mina</span></div>
+        <div className="rp-tile"><Avatar name="Tom Ade" size={34} /><span className="rp-name">You</span></div>
+      </div>
+    </div>
+    <div className="rp-bar">
+      <span><Mic size={15} /></span><span><Video size={15} /></span><span><MonitorUp size={15} /></span><span><Hand size={15} /></span>
+      <span className="rp-leave"><PhoneOff size={15} /></span>
     </div>
   </div>;
 }
@@ -58,10 +52,8 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [slide, setSlide] = useState(0);
   const linkError = error ?? incomingLinkError;
 
-  useEffect(() => { const timer = setInterval(() => setSlide((value) => (value + 1) % SLIDES.length), 5200); return () => clearInterval(timer); }, [slide]);
   useEffect(() => {
     if (!menuOpen) return;
     const outside = (event: PointerEvent) => { if (!(event.target as HTMLElement).closest(".new-meeting-wrap")) setMenuOpen(false); };
@@ -77,7 +69,7 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
     setOpening(true);
     setError("");
     try { await onOpenLink(link); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not open this meeting. Try again."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t open this meeting. Check the link and try again."); }
     finally { setOpening(false); }
   }
 
@@ -86,56 +78,55 @@ export function MeetingLobby({ rooms, preview, ready, startupError, incomingLink
     setOpening(true);
     setError("");
     try { await onInstant(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not start a meeting. Try again."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t start a meeting. Try again."); }
     finally { setOpening(false); }
   }
 
-  const Slide = SLIDES[slide];
-  return <div className="home-page">
+  return <div className="home">
     <section className="home-hero" aria-labelledby="lobby-title">
-      <div className="home-copy">
-        <span className="home-eyebrow"><Sparkles size={15} />HD voice · Screen sharing · Chat</span>
-        <h1 id="lobby-title">Voice meetings that sound <span className="gradient-text">crystal clear</span>.</h1>
-        <p className="home-lead">Talk, present your screen and chat with anyone — right in your browser, no installs.</p>
+      <div className="home-start">
+        <h1 id="lobby-title">Video meetings that just work.</h1>
+        <p className="home-lead">Start a meeting in one click and send the link. Clear voice, sharp video and screen sharing, right in your browser.</p>
         <div className="home-actions">
           <div className="new-meeting-wrap">
-            <button className="pill-button primary large" disabled={!ready || opening} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen((open) => !open)}>{opening ? <LoaderCircle className="spin" size={20} /> : <Plus size={20} />}New meeting</button>
+            <button className="btn-new" disabled={!ready || opening} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen((open) => !open)}>
+              {opening ? <LoaderCircle className="spin" size={20} /> : <Video size={20} />}New meeting<ChevronDown className="btn-new-caret" size={18} />
+            </button>
             {menuOpen && <div className="pop-menu" role="menu">
-              <button role="menuitem" onClick={() => void instant()}><Zap size={19} />Start an instant meeting</button>
-              <button role="menuitem" onClick={() => { setMenuOpen(false); onCreate(); }}><CalendarPlus size={19} />Create a meeting for later</button>
+              <button role="menuitem" onClick={() => void instant()}><Zap size={18} /><span><strong>Start now</strong><small>Open a meeting and join it right away</small></span></button>
+              <button role="menuitem" onClick={() => { setMenuOpen(false); onCreate(); }}><CalendarPlus size={18} /><span><strong>Create for later</strong><small>Name it, then share the link</small></span></button>
             </div>}
           </div>
           <form className="code-form" onSubmit={submit}>
             <label className={cn("code-field", linkError && "is-invalid")}>
-              <Keyboard size={21} aria-hidden="true" />
+              <Keyboard size={19} aria-hidden="true" />
               <input value={link} onChange={(event) => { setLink(event.target.value); setError(""); }} placeholder="Enter a code or link" aria-label="Meeting link or code" aria-describedby={linkError ? "meeting-link-error" : undefined} aria-invalid={Boolean(linkError)} maxLength={2048} autoComplete="off" spellCheck={false} disabled={!ready || opening} />
             </label>
-            <button className={cn("pill-button text join-text", link.trim() && "is-ready")} type="submit" disabled={!ready || opening || !link.trim()}>{opening ? "Opening…" : "Join"}</button>
+            <button className={cn("join-button", link.trim() && "is-ready")} type="submit" disabled={!ready || opening || !link.trim()}>{opening ? "Opening…" : "Join"}</button>
           </form>
         </div>
         {linkError && <p className="entry-error" id="meeting-link-error" role="alert">{linkError}</p>}
         {startupError && <div className="entry-error" role="alert">{startupError} <button className="pill-button text" onClick={onRetry}>Retry</button></div>}
-        <div className="home-divider" />
-        <p className="home-foot">{ready && preview ? <><ShieldCheck size={16} />Local preview — meetings stay in this browser.</> : <><ShieldCheck size={16} />Your audio is encrypted in transit and never recorded.</>}</p>
+        <p className="home-note"><ShieldCheck size={16} />{ready && preview ? "Local preview: meetings stay in this browser." : "Calls are encrypted in transit and never recorded."}</p>
       </div>
-      <div className="home-visual">
-        <HeroArt slide={slide} />
-        <div className="hero-wave" aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} style={{ "--i": index } as CSSProperties} />)}</div>
-        <div className="home-slide" key={slide}><h2>{Slide.title}</h2><p>{Slide.text}</p></div>
-        <div className="home-dots" role="tablist" aria-label="Features">{SLIDES.map((item, index) => <button key={item.title} role="tab" aria-selected={slide === index} aria-label={item.title} className={cn(slide === index && "is-active")} onClick={() => setSlide(index)} />)}</div>
-      </div>
+      <RoomPreview />
     </section>
+
     <section className="home-meetings" aria-labelledby="meetings-title">
-      <div className="home-meetings-head"><h2 id="meetings-title">Your meetings</h2>{rooms.length > 0 && <span>{rooms.length}</span>}</div>
-      {rooms.length > 0 ? <ul className="meeting-cards">{rooms.map((room, index) => <li key={room.id} style={{ "--i": index } as CSSProperties}>
-        <button className="meeting-card" disabled={opening} onClick={() => onSelect(room)}>
-          <span className="meeting-card-icon">{room.isPrivate ? <LockKeyhole size={20} /> : <Radio size={20} />}</span>
-          <span className="meeting-card-copy"><strong>{room.name}</strong><small>{room.description || (room.isPrivate ? "Invite only" : "Open meeting")}</small></span>
-          <ArrowRight className="meeting-card-arrow" size={18} />
+      <div className="home-meetings-head">
+        <h2 id="meetings-title">Your meetings</h2>
+        {rooms.length > 0 && <span className="home-count">{rooms.length}</span>}
+      </div>
+      {rooms.length > 0 ? <ul className="meeting-list">{rooms.map((room) => <li key={room.id}>
+        <button className="meeting-row" disabled={opening} onClick={() => onSelect(room)}>
+          <span className="meeting-row-icon">{room.isPrivate ? <LockKeyhole size={18} /> : <Video size={18} />}</span>
+          <span className="meeting-row-copy"><strong>{room.name}</strong><small>{room.description || (room.isPrivate ? "Invite only" : "Anyone with the link can join")}</small></span>
+          {room.isPrivate && <span className="meeting-row-tag">Invite only</span>}
+          <span className="meeting-row-join">Join</span>
         </button>
       </li>)}</ul> : <div className="meetings-empty">
-        <span className="meetings-empty-icon"><Radio size={24} /></span>
-        <p role="status">{ready ? "No meetings yet — start one and it will show up here." : startupError ? "Meetings couldn’t load" : "Loading meetings…"}</p>
+        <p role="status">{ready ? "Meetings you create show up here, so you can come back to them." : startupError ? "Your meetings couldn’t load." : "Loading your meetings…"}</p>
+        {ready && <button className="pill-button outline" disabled={opening} onClick={onCreate}><Plus size={18} />Create a meeting</button>}
       </div>}
     </section>
   </div>;

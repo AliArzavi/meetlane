@@ -3,27 +3,40 @@
 /* ────────────────────────────── Tokens ────────────────────────────── */
 :root {
   color-scheme: light;
-  --font: "Google Sans", "Google Sans Text", "Product Sans", Roboto, "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font: var(--font-sans), "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Meetlane brand */
+  --brand: #3E46F4;
+  --brand-hover: #3038E0;
+  --brand-press: #262DC4;
+  --brand-tint: #EEF0FF;
+  --navy: #0B1028;
+  --slate: #56617A;
+  --room: #101321;
+  --room-bar: #1B2033;
+  --room-tile: #1F2539;
+  /* Roles used across the app */
   --page: #ffffff;
   --surface: #ffffff;
-  --soft: #f1f3f4;
-  --soft-2: #e9eef6;
-  --line: #dadce0;
-  --outline: #747775;
-  --ink: #1f1f1f;
-  --muted: #5f6368;
-  --accent: #0b57d0;
-  --accent-hover: #0842a0;
+  --soft: #F4F6FB;
+  --soft-2: #EEF0FF;
+  --line: #E2E6F0;
+  --outline: #C9CFDE;
+  --ink: var(--navy);
+  --muted: var(--slate);
+  --accent: var(--brand);
+  --accent-hover: var(--brand-hover);
   --accent-text: #ffffff;
-  --accent-soft: #d3e3fd;
-  --danger: #b3261e;
-  --danger-soft: #fce8e6;
-  --red: #ea4335;
+  --accent-soft: var(--brand-tint);
+  --danger: #DC2626;
+  --danger-soft: #FEECEC;
+  --red: #DC2626;
   --ease: cubic-bezier(.2, .8, .2, 1);
-  --ease-bounce: cubic-bezier(.34, 1.56, .64, 1);
-  --shadow-1: 0 1px 2px #3c40434d, 0 1px 3px 1px #3c404326;
-  --shadow-2: 0 1px 3px #3c40434d, 0 4px 8px 3px #3c404326;
-  --shadow-3: 0 4px 12px #0000002e, 0 16px 40px #00000026;
+  --ease-bounce: cubic-bezier(.34, 1.4, .64, 1);
+  --shadow-1: 0 1px 2px #0B10280f, 0 1px 3px #0B10280d;
+  --shadow-2: 0 2px 4px #0B10280d, 0 8px 24px -6px #0B10281f;
+  --shadow-3: 0 4px 12px #0B10281a, 0 24px 48px -12px #0B102838;
+  --radius-control: 12px;
+  --radius-panel: 24px;
 }
 
 @theme inline {
@@ -74,11 +87,9 @@ input, textarea, select { min-width: 0; font: inherit; color: inherit; }
 
 /* ────────────────────────────── Shell ────────────────────────────── */
 .meet-app { position: relative; min-height: 100dvh; display: flex; flex-direction: column; isolation: isolate; }
-.view-home::before, .view-home::after, .view-left::before {
+.view-left::before {
   content: ""; position: fixed; z-index: -1; border-radius: 50%; filter: blur(70px); pointer-events: none; animation: drift 22s ease-in-out infinite;
 }
-.view-home::before { width: 520px; height: 520px; top: -140px; right: -120px; background: #d3e3fd; opacity: .8; }
-.view-home::after { width: 420px; height: 420px; bottom: -160px; left: -120px; background: #fde7c4; opacity: .55; animation-delay: -8s; }
 .view-left::before { width: 560px; height: 560px; top: 10%; left: 50%; margin-left: -280px; background: #e8f0fe; opacity: .9; }
 
 .meet-header { position: relative; z-index: 5; min-width: 0; height: 68px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: clamp(14px, 3vw, 28px); animation: fade-in .5s var(--ease) both; }
@@ -120,75 +131,10 @@ button.brand-link:hover { background: var(--soft); }
 .pill-button.danger:hover { background: #f6aea9; }
 .pill-button:active:not(:disabled) { transform: scale(.96); }
 
-/* ────────────────────────────── Home ────────────────────────────── */
-.home-page { width: 100%; max-width: 1180px; display: flex; flex-direction: column; gap: 56px; padding-top: clamp(8px, 5vh, 56px); }
-.home-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(28px, 6vw, 80px); align-items: center; }
-.home-copy { min-width: 0; }
+/* ────────────────────────────── Shared (home + download) ────────────────────────────── */
 .home-eyebrow { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 16px; background: var(--accent-soft); color: #0842a0; font-size: 13px; font-weight: 500; animation: rise-in .6s .05s var(--ease) both; }
-.home-copy h1 { margin: 18px 0 0; font-size: clamp(36px, 4.6vw, 54px); font-weight: 400; line-height: 1.12; letter-spacing: -.035em; animation: rise-in .7s .1s var(--ease) both; }
 .gradient-text { background: linear-gradient(90deg, #0b57d0, #4285f4, #9334e6, #0b57d0); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 6s linear infinite; }
-.home-lead { margin: 18px 0 34px; max-width: 520px; color: var(--muted); font-size: 18px; line-height: 1.55; animation: rise-in .7s .18s var(--ease) both; }
-.home-actions { position: relative; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; animation: rise-in .7s .26s var(--ease) both; }
-.new-meeting-wrap { position: relative; }
-.pop-menu { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; min-width: 270px; padding: 8px 0; border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-2); transform-origin: top left; animation: menu-in .22s var(--ease) both; }
-.pop-menu button { display: flex; align-items: center; gap: 16px; width: 100%; padding: 13px 18px; font-size: 15px; text-align: left; color: var(--ink); }
-.pop-menu button svg { color: var(--muted); }
-.pop-menu button:hover { background: var(--soft); }
-.code-form { display: flex; align-items: center; gap: 6px; flex: 1 1 260px; max-width: 360px; }
-.code-field { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid var(--outline); border-radius: 8px; color: var(--muted); background: var(--surface); transition: box-shadow .2s, border-color .2s; }
-.code-field:hover { border-color: var(--ink); }
-.code-field:focus-within { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.code-field.is-invalid { border-color: var(--danger); }
-.code-field input { width: 100%; height: 100%; outline: none; font-size: 16px; color: var(--ink); background: transparent; }
-.code-field input::placeholder { color: var(--muted); }
-.join-text:not(.is-ready) { color: var(--muted); }
 .entry-error { margin-top: 14px; color: var(--danger); font-size: 14px; animation: rise-in .3s var(--ease) both; }
-.entry-caption { margin-top: 14px; color: var(--muted); font-size: 13px; }
-.home-divider { height: 1px; margin: 36px 0 18px; max-width: 560px; background: var(--line); animation: fade-in .8s .35s both; }
-.home-foot { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; animation: fade-in .8s .4s both; }
-
-.home-visual { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; animation: scale-in .9s .15s var(--ease) both; }
-.hero-art { --size: min(340px, 72vw); position: relative; width: var(--size); height: var(--size); }
-.hero-glow { position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, #d2e3fc 0%, #e8f0fe 55%, transparent 72%); animation: breathe 6s ease-in-out infinite; }
-.hero-ring { position: absolute; border-radius: 50%; border: 1.5px dashed #aecbfa; }
-.hero-ring-1 { inset: 8%; animation: spin 60s linear infinite; }
-.hero-ring-2 { inset: 26%; border-style: solid; border-color: #d2e3fc; animation: spin 40s linear infinite reverse; }
-.hero-orbit { position: absolute; z-index: 2; inset: 0; animation: spin 48s linear infinite; }
-.hero-orbiter { position: absolute; top: 50%; left: 50%; width: 0; height: 0; transform: rotate(var(--angle)) translateX(calc(var(--size) * .42)) rotate(calc(-1 * var(--angle))); }
-.hero-person { position: absolute; left: -27px; top: -27px; display: block; border-radius: 50%; animation: spin 48s linear infinite reverse; }
-.hero-person .avatar { box-shadow: 0 0 0 4px #fff, var(--shadow-2); font-size: 20px; transition: transform .4s var(--ease-bounce); }
-.hero-person.is-talking .avatar { animation: talking 1.4s ease-in-out infinite; transform: scale(1.12); }
-.hero-core { position: absolute; z-index: 1; top: 50%; left: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: var(--shadow-2); }
-.hero-pulse { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #4285f4; animation: ripple 2.6s var(--ease) infinite; }
-.hero-pulse-2 { animation-delay: 1.3s; }
-.hero-core-button { position: relative; display: grid; place-items: center; width: 80px; height: 80px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #4285f4, #0b57d0); box-shadow: 0 6px 18px #0b57d066; animation: pop-in .5s var(--ease-bounce) both; }
-.hero-wave { display: flex; align-items: center; justify-content: center; gap: 4px; height: 30px; margin-top: 18px; }
-.hero-wave i { display: block; width: 4px; height: 100%; border-radius: 2px; background: linear-gradient(#4285f4, #9334e6); transform-origin: center; animation: wave-bar 1.1s ease-in-out infinite; animation-delay: calc(var(--i) * -.13s); opacity: .85; }
-.home-slide { min-height: 104px; max-width: 360px; margin-top: 22px; animation: rise-in .5s var(--ease) both; }
-.home-slide h2 { font-size: 24px; font-weight: 400; letter-spacing: -.3px; }
-.home-slide p { margin-top: 8px; color: var(--muted); font-size: 14px; }
-.home-dots { display: flex; gap: 8px; margin-top: 8px; }
-.home-dots button { width: 8px; height: 8px; border-radius: 4px; background: var(--line); transition: width .35s var(--ease), background-color .3s; }
-.home-dots button.is-active { width: 24px; background: var(--accent); }
-
-.home-meetings { animation: rise-in .7s .35s var(--ease) both; }
-.home-meetings-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-.home-meetings-head h2 { font-size: 20px; font-weight: 500; letter-spacing: -.2px; }
-.home-meetings-head span { min-width: 24px; padding: 1px 8px; border-radius: 12px; background: var(--soft); color: var(--muted); font-size: 13px; text-align: center; }
-.meeting-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.meeting-cards li { animation: rise-in .5s var(--ease) both; animation-delay: calc(.4s + var(--i) * .05s); }
-.meeting-card { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(8px); text-align: left; }
-.meeting-card:hover { border-color: transparent; box-shadow: var(--shadow-2); transform: translateY(-2px); }
-.meeting-card:active { transform: scale(.98); }
-.meeting-card-icon { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); transition: transform .35s var(--ease-bounce), border-radius .3s; }
-.meeting-card:hover .meeting-card-icon { transform: rotate(-6deg) scale(1.06); border-radius: 50%; }
-.meeting-card-copy { display: flex; flex-direction: column; min-width: 0; }
-.meeting-card-copy strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meeting-card-copy small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meeting-card-arrow { margin-left: auto; color: var(--muted); opacity: 0; transform: translateX(-6px); transition: opacity .2s, transform .25s var(--ease); }
-.meeting-card:hover .meeting-card-arrow { opacity: 1; transform: none; color: var(--accent); }
-.meetings-empty { display: flex; align-items: center; gap: 16px; padding: 22px; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); }
-.meetings-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--soft); }
 
 /* ────────────────────────────── Green room ────────────────────────────── */
 .prejoin { width: 100%; max-width: 1200px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
@@ -500,10 +446,6 @@ button.brand-link:hover { background: var(--soft); }
   .header-clock { display: none; }
 }
 @media (max-width: 860px) {
-  .home-hero { grid-template-columns: minmax(0, 1fr); }
-  .home-visual { order: -1; }
-  .hero-art { --size: min(260px, 70vw); }
-  .home-slide { min-height: 0; }
   .prejoin { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
 }
 @media (max-width: 700px) {
@@ -524,9 +466,6 @@ button.brand-link:hover { background: var(--soft); }
   .meet-header { height: 60px; }
   .brand-link { font-size: 19px; }
   .meet-main { padding: 8px 16px 24px; }
-  .home-page { gap: 36px; }
-  .home-lead { font-size: 16px; margin-bottom: 26px; }
-  .code-form { max-width: none; }
   .reaction-tray { bottom: 78px; max-width: calc(100vw - 16px); overflow-x: auto; }
   .toast { left: 12px; bottom: 12px; }
   .in-call .toast { bottom: 84px; }

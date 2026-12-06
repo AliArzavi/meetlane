@@ -454,16 +454,16 @@ function DesktopPanel() {
 
   return <>
     <h3 className="od-section-title od-first"><Keyboard size={16} />Shortcuts that work everywhere</h3>
-    <p className="od-inline-hint">These work even when Orbit Meet is in the background, for example while you’re in a game.</p>
+    <p className="od-inline-hint">These work even when Meetlane is in the background, for example while you’re in a game.</p>
     <div className="od-shortcut-list">
       <div className="od-shortcut-row"><span>Mute or unmute</span>{keyButton("mute", value.muteShortcut, "mute shortcut")}</div>
       <div className="od-shortcut-row"><span>Push to talk (hold)</span><span className="od-key-group">{keyButton("talk", value.pushToTalkShortcut, "push-to-talk shortcut")}{value.pushToTalkShortcut && <button type="button" className="od-link-button" onClick={() => void save({ ...value, pushToTalkShortcut: null }, "Push to talk turned off.")}>Turn off</button>}</span></div>
     </div>
     {!value.pushToTalkShortcut && <p className="od-inline-hint">Push to talk: stay muted and hold the keys to speak, like a walkie-talkie.</p>}
-    <Toggle icon={<PanelTop size={18} />} title="Keep running when closed" text={`Closing the window keeps Orbit Meet ${trayPlace}.`} checked={value.closeToTray} onChange={(closeToTray) => void save({ ...value, closeToTray }, "")} />
+    <Toggle icon={<PanelTop size={18} />} title="Keep running when closed" text={`Closing the window keeps Meetlane ${trayPlace}.`} checked={value.closeToTray} onChange={(closeToTray) => void save({ ...value, closeToTray }, "")} />
     <Toggle icon={<Zap size={18} />} title={platform === "windows" ? "Start with Windows" : "Open at login"} text={`Opens quietly ${trayPlace} when you sign in.`} checked={value.startWithSystem} onChange={(startWithSystem) => void save({ ...value, startWithSystem }, "")} />
-    <Toggle icon={<Bell size={18} />} title={`${system} notifications`} text="When someone joins, knocks, raises a hand or messages while Orbit Meet is in the background." checked={value.notifications} onChange={(notifications) => void save({ ...value, notifications }, "")} />
+    <Toggle icon={<Bell size={18} />} title={`${system} notifications`} text="When someone joins, knocks, raises a hand or messages while Meetlane is in the background." checked={value.notifications} onChange={(notifications) => void save({ ...value, notifications }, "")} />
     {error ? <p className="od-error" role="alert">{error}</p> : saved ? <p className="od-inline-hint" role="status">{saved}</p> : null}
-    {version && <p className="od-privacy-note"><ShieldCheck size={14} />Orbit Meet for {system} {version}</p>}
+    {version && <p className="od-privacy-note"><ShieldCheck size={14} />Meetlane for {system} {version}</p>}
   </>;
 }

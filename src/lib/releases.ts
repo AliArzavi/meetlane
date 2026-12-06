@@ -1,5 +1,5 @@
 /**
- * Orbit Meet app downloads, published by .github/workflows/release.yml to GitHub Releases.
+ * Meetlane app downloads, published by .github/workflows/release.yml to GitHub Releases.
  *
  * The workflow gives every file a fixed name (no version in it), so
  * `releases/latest/download/<name>` always points at the newest build.
