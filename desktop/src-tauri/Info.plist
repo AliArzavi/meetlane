@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Orbit Meet uses your microphone so people in your meetings can hear you.</string>
+  <string>Meetlane uses your microphone so people in your meetings can hear you.</string>
   <key>NSCameraUsageDescription</key>
-  <string>Orbit Meet uses your camera when you turn on video in a meeting.</string>
+  <string>Meetlane uses your camera when you turn on video in a meeting.</string>
 </dict>
 </plist>

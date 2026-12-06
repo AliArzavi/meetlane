@@ -9,9 +9,9 @@ const FILE_NAME: &str = "desktop-settings.json";
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DesktopSettings {
-    /// Closing the window keeps Orbit Meet running in the tray (like Discord).
+    /// Closing the window keeps Meetlane running in the tray (like Discord).
     pub close_to_tray: bool,
-    /// Start Orbit Meet when you sign in to Windows (hidden in the tray).
+    /// Start Meetlane when you sign in to Windows (hidden in the tray).
     pub start_with_system: bool,
     /// Show Windows notifications when the window is in the background.
     pub notifications: bool,

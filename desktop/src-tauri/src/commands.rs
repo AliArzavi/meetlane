@@ -1,5 +1,5 @@
-//! Commands the Orbit Meet web page can call through `window.__TAURI__.core.invoke`.
-//! Only the Orbit Meet site may call them (see capabilities/remote.json).
+//! Commands the Meetlane web page can call through `window.__TAURI__.core.invoke`.
+//! Only the Meetlane site may call them (see capabilities/remote.json).
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -32,7 +32,7 @@ pub fn update_call_state(app: AppHandle, state: State<'_, AppState>, call: CallS
     let _ = app;
 }
 
-/// Shows a system notification, but only while Orbit Meet is in the background
+/// Shows a system notification, but only while Meetlane is in the background
 /// (or always when `always` is true, e.g. someone knocking).
 #[cfg(desktop)]
 #[tauri::command]

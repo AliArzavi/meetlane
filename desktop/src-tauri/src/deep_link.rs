@@ -1,4 +1,5 @@
-//! `orbitmeet://` links: `orbitmeet://join/<room-id>` and `orbitmeet://invite/<code>`.
+//! `meetlane://` links: `meetlane://join/<room-id>` and `meetlane://invite/<code>`.
+//! The old `orbitmeet://` scheme keeps working for links people already have.
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -6,7 +7,7 @@ use url::Url;
 
 use crate::{show_main_window, AppState, MAIN_WINDOW};
 
-pub const SCHEME: &str = "orbitmeet";
+pub const SCHEMES: [&str; 2] = ["meetlane", "orbitmeet"];
 pub const OPEN_MEETING_EVENT: &str = "desktop://open-meeting";
 
 #[derive(Clone, Serialize)]
@@ -25,7 +26,7 @@ fn is_uuid(value: &str) -> bool {
 /// Turns a deep link into the web app address for that meeting, or None if it isn't valid.
 pub fn meeting_url(base: &Url, link: &str) -> Option<Url> {
     let link = Url::parse(link).ok()?;
-    if link.scheme() != SCHEME {
+    if !SCHEMES.contains(&link.scheme()) {
         return None;
     }
     // orbitmeet://join/<id> parses as host "join" and path "/<id>".
@@ -71,5 +72,6 @@ mod tests {
         assert!(meeting_url(&base, "orbitmeet://join/not-a-room").is_none());
         assert!(meeting_url(&base, &format!("https://evil.example/join/{id}")).is_none());
         assert!(meeting_url(&base, &format!("orbitmeet://delete/{id}")).is_none());
+        assert_eq!(meeting_url(&base, &format!("meetlane://join/{id}")).unwrap().as_str(), format!("https://voice-chat-khaki.vercel.app/?room={id}"));
     }
 }

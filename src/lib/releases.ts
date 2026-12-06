@@ -11,13 +11,13 @@ export const RELEASES_URL = `https://github.com/${RELEASE_REPO}/releases`;
 export type PlatformId = "windows" | "mac" | "linux" | "android" | "ios" | "web";
 
 export const ASSETS = {
-  windowsSetup: "OrbitMeet-Windows-x64-Setup.exe",
-  windowsMsi: "OrbitMeet-Windows-x64.msi",
-  macDmg: "OrbitMeet-macOS-Universal.dmg",
-  linuxAppImage: "OrbitMeet-Linux-x86_64.AppImage",
-  linuxDeb: "OrbitMeet-Linux-amd64.deb",
-  linuxRpm: "OrbitMeet-Linux-x86_64.rpm",
-  androidApk: "OrbitMeet-Android.apk",
+  windowsSetup: "Meetlane-Windows-x64-Setup.exe",
+  windowsMsi: "Meetlane-Windows-x64.msi",
+  macDmg: "Meetlane-macOS-Universal.dmg",
+  linuxAppImage: "Meetlane-Linux-x86_64.AppImage",
+  linuxDeb: "Meetlane-Linux-amd64.deb",
+  linuxRpm: "Meetlane-Linux-x86_64.rpm",
+  androidApk: "Meetlane-Android.apk",
 } as const;
 
 export type AssetName = (typeof ASSETS)[keyof typeof ASSETS];

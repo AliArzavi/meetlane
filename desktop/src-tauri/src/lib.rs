@@ -1,10 +1,10 @@
-//! Orbit Meet as a native app for Windows, macOS, Linux and Android.
+//! Meetlane as a native app for Windows, macOS, Linux and Android.
 //!
-//! The window shows the Orbit Meet web app (so every Vercel deploy updates the apps
+//! The window shows the Meetlane web app (so every Vercel deploy updates the apps
 //! too) and Rust adds what a browser can't. On computers: a tray icon, system-wide
-//! mute and push-to-talk, system notifications, `orbitmeet://` links and start at
+//! mute and push-to-talk, system notifications, `meetlane://` links and start at
 //! login. On every platform: microphone and camera without permission pop-ups, but
-//! only for the Orbit Meet site, and a loading/offline screen.
+//! only for the Meetlane site, and a loading/offline screen.
 
 mod commands;
 #[cfg_attr(mobile, allow(dead_code))]
@@ -24,7 +24,7 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
-/// The Orbit Meet site the app opens. Override with `--url=` or ORBIT_MEET_URL for local testing.
+/// The Meetlane site the app opens. Override with `--url=` or ORBIT_MEET_URL for local testing.
 pub const DEFAULT_URL: &str = "https://voice-chat-khaki.vercel.app";
 pub const MAIN_WINDOW: &str = "main";
 #[cfg(desktop)]
@@ -90,14 +90,14 @@ pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
     let _ = app;
 }
 
-/// Orbit Meet pages stay in the window; every other link opens in the default browser.
+/// Meetlane pages stay in the window; every other link opens in the default browser.
 fn keep_in_app(base: &Url, url: &Url) -> bool {
     let local = matches!(url.scheme(), "tauri" | "about" | "data") || url.host_str() == Some("tauri.localhost");
     local || url.origin() == base.origin()
 }
 
 /// Microphone, camera, screen and notifications are allowed without a prompt, but only
-/// for the Orbit Meet site itself. Anything else keeps the system's normal behaviour.
+/// for the Meetlane site itself. Anything else keeps the system's normal behaviour.
 fn permission_for(base: &Url, page: Option<&Url>, kind: &PermissionKind) -> PermissionResponse {
     let media = matches!(
         kind,
@@ -130,7 +130,7 @@ fn create_main_window<R: Runtime>(app: &AppHandle<R>, start: &Url, visible: bool
     let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App("index.html".into()));
     #[cfg(desktop)]
     let builder = builder
-        .title("Orbit Meet")
+        .title("Meetlane")
         .inner_size(1280.0, 800.0)
         .min_inner_size(420.0, 320.0)
         .center()
@@ -186,7 +186,7 @@ fn hide_to_tray<R: Runtime>(app: &AppHandle<R>) {
         let _ = app
             .notification()
             .builder()
-            .title("Orbit Meet is still running")
+            .title("Meetlane is still running")
             .body(format!("It’s {}. Right-click the icon to quit.", tray_place()))
             .show();
     }
@@ -198,7 +198,7 @@ fn hide_to_tray<R: Runtime>(app: &AppHandle<R>) {
 fn desktop_plugins<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     use tauri_plugin_window_state::StateFlags;
     builder
-        // Must be first: a second launch (or a clicked orbitmeet:// link) focuses this one.
+        // Must be first: a second launch (or a clicked meetlane:// link) focuses this one.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main_window(app)))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -210,7 +210,7 @@ fn desktop_plugins<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> 
         )
 }
 
-/// Desktop start-up: shortcuts, `orbitmeet://` links, the tray. Returns the first address to open.
+/// Desktop start-up: shortcuts, `meetlane://` links, the tray. Returns the first address to open.
 #[cfg(desktop)]
 fn setup_desktop(handle: &AppHandle, saved: &settings::DesktopSettings) -> Url {
     use tauri_plugin_deep_link::DeepLinkExt;
@@ -218,7 +218,7 @@ fn setup_desktop(handle: &AppHandle, saved: &settings::DesktopSettings) -> Url {
 
     // A taken shortcut never stops the app from starting.
     if let Err(error) = shortcuts::apply(handle, saved) {
-        eprintln!("Orbit Meet: shortcut not registered: {error}");
+        eprintln!("Meetlane: shortcut not registered: {error}");
     }
 
     // orbitmeet:// links. Installed builds register the scheme; dev builds do it here.
@@ -308,7 +308,7 @@ pub fn run() {
             let _ = (window, event);
         })
         .build(tauri::generate_context!())
-        .expect("error while starting Orbit Meet")
+        .expect("error while starting Meetlane")
         .run(|app, event| {
             // macOS: clicking the Dock icon brings back a window that was closed to the menu bar.
             #[cfg(target_os = "macos")]

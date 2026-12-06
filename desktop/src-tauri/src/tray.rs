@@ -15,7 +15,7 @@ pub const LEAVE_EVENT: &str = "desktop://leave";
 fn tooltip<R: Runtime>(app: &AppHandle<R>) -> String {
     let call = app.state::<AppState>().call.lock().map(|call| call.clone()).unwrap_or_default();
     if !call.in_call {
-        return "Orbit Meet".into();
+        return "Meetlane".into();
     }
     let meeting = call.meeting.unwrap_or_else(|| "a meeting".into());
     let mic = if call.muted { "Mic off" } else { "Mic on" };
@@ -24,7 +24,7 @@ fn tooltip<R: Runtime>(app: &AppHandle<R>) -> String {
         count => format!(" · {count} people"),
     };
     // Windows limits tray tooltips to 127 characters.
-    format!("Orbit Meet — {meeting} · {mic}{people}").chars().take(120).collect()
+    format!("Meetlane — {meeting} · {mic}{people}").chars().take(120).collect()
 }
 
 fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
@@ -38,13 +38,13 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         _ => "Not in a call".into(),
     };
     let status = MenuItem::with_id(app, "status", status, false, None::<&str>)?;
-    let open = MenuItem::with_id(app, "show", "Open Orbit Meet", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "show", "Open Meetlane", true, None::<&str>)?;
     let mute_label = if call.muted { "Unmute microphone" } else { "Mute microphone" };
     let mute = MenuItem::with_id(app, "toggle_mute", mute_label, call.in_call, None::<&str>)?;
     let leave = MenuItem::with_id(app, "leave", "Leave call", call.in_call, None::<&str>)?;
     let autostart = CheckMenuItem::with_id(app, "autostart", crate::autostart_label(), true, settings.start_with_system, None::<&str>)?;
     let keep = CheckMenuItem::with_id(app, "close_to_tray", "Keep running when closed", true, settings.close_to_tray, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Orbit Meet", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Meetlane", true, None::<&str>)?;
     let separator = || PredefinedMenuItem::separator(app);
 
     Menu::with_items(app, &[&status, &open, &separator()?, &mute, &leave, &separator()?, &autostart, &keep, &separator()?, &quit])

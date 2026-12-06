@@ -1,4 +1,4 @@
-# Builds the Orbit Meet apps and publishes them to GitHub Releases.
+# Builds the Meetlane apps and publishes them to GitHub Releases.
 #
 # Start it from Actions → "Release apps" → Run workflow (enter a version like 0.2.0),
 # or push a tag:  git tag v0.2.0 && git push origin v0.2.0
@@ -94,7 +94,7 @@ jobs:
             echo "Release $TAG already exists; new files will replace the old ones."
             gh release edit "$TAG" --notes-file notes.md
           else
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Orbit Meet $VERSION" --notes-file notes.md
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Meetlane $VERSION" --notes-file notes.md
           fi
 
   desktop:
@@ -157,14 +157,14 @@ jobs:
           copy() { file=$(find "$bundle" -maxdepth 2 -type f -name "*${VERSION}*$1" | head -n 1); [ -n "$file" ] || { echo "::error::No $1 in $bundle"; exit 1; }; cp "$file" "../release/$2"; }
           case "$RUNNER_OS" in
             Windows)
-              copy '-setup.exe' OrbitMeet-Windows-x64-Setup.exe
-              copy '.msi' OrbitMeet-Windows-x64.msi ;;
+              copy '-setup.exe' Meetlane-Windows-x64-Setup.exe
+              copy '.msi' Meetlane-Windows-x64.msi ;;
             macOS)
-              copy '.dmg' OrbitMeet-macOS-Universal.dmg ;;
+              copy '.dmg' Meetlane-macOS-Universal.dmg ;;
             Linux)
-              copy '.AppImage' OrbitMeet-Linux-x86_64.AppImage
-              copy '.deb' OrbitMeet-Linux-amd64.deb
-              copy '.rpm' OrbitMeet-Linux-x86_64.rpm ;;
+              copy '.AppImage' Meetlane-Linux-x86_64.AppImage
+              copy '.deb' Meetlane-Linux-amd64.deb
+              copy '.rpm' Meetlane-Linux-x86_64.rpm ;;
           esac
           ls -la ../release
           gh release upload "$TAG" ../release/* --clobber
@@ -215,7 +215,7 @@ jobs:
         run: |
           npx tauri android init --ci
           node scripts/patch-android.mjs
-          npx tauri icon ../public/favicon.svg
+          npx tauri icon icon-source/icons.json
 
       - name: Build
         env:
@@ -241,20 +241,20 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_BASE64 isn't set, so this APK is signed with a one-off key. People will have to uninstall the old version before installing the next one."
             export STORE_PASS="$(openssl rand -hex 16)"; alias=orbitmeet
             keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PASS" -keypass "$STORE_PASS" \
-              -alias "$alias" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Orbit Meet" >/dev/null
+              -alias "$alias" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Meetlane" >/dev/null
           fi
           "$tools/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
           mkdir -p ../release
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:STORE_PASS --ks-key-alias "$alias" \
-            --out ../release/OrbitMeet-Android.apk "$RUNNER_TEMP/aligned.apk"
-          "$tools/apksigner" verify ../release/OrbitMeet-Android.apk
+            --out ../release/Meetlane-Android.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify ../release/Meetlane-Android.apk
           rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
-        run: gh release upload "$TAG" ../release/OrbitMeet-Android.apk --clobber
+        run: gh release upload "$TAG" ../release/Meetlane-Android.apk --clobber
 
   publish:
     name: Publish release

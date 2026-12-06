@@ -1,8 +1,8 @@
 [package]
 name = "orbit-meet"
 version = "0.1.0"
-description = "Orbit Meet for Windows, macOS, Linux and Android"
-authors = ["Orbit Meet"]
+description = "Meetlane for Windows, macOS, Linux and Android"
+authors = ["Meetlane"]
 edition = "2021"
 rust-version = "1.77"
 

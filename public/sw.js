@@ -1,6 +1,6 @@
-// Orbit Meet service worker: only shows a friendly offline page when a page can't load.
+// Meetlane service worker: only shows a friendly offline page when a page can't load.
 // Everything else (the app, LiveKit, Supabase) goes straight to the network, untouched.
-const CACHE = "orbit-offline-v1";
+const CACHE = "orbit-offline-v2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {

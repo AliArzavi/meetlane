@@ -132,8 +132,6 @@ button.brand-link:hover { background: var(--soft); }
 .pill-button:active:not(:disabled) { transform: scale(.96); }
 
 /* ────────────────────────────── Shared (home + download) ────────────────────────────── */
-.home-eyebrow { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 16px; background: var(--accent-soft); color: #0842a0; font-size: 13px; font-weight: 500; animation: rise-in .6s .05s var(--ease) both; }
-.gradient-text { background: linear-gradient(90deg, #0b57d0, #4285f4, #9334e6, #0b57d0); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 6s linear infinite; }
 .entry-error { margin-top: 14px; color: var(--danger); font-size: 14px; animation: rise-in .3s var(--ease) both; }
 
 /* ────────────────────────────── Green room ────────────────────────────── */

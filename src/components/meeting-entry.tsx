@@ -13,7 +13,7 @@ import { Avatar } from "./meeting-ui";
 /* ───────────────────────── Home ───────────────────────── */
 
 /** A still of a Meetlane call: what you get when you press New meeting. */
-function RoomPreview() {
+export function RoomPreview() {
   return <div className="room-preview" aria-hidden="true">
     <div className="rp-top"><span>Weekly design review</span><span className="rp-time">24:18</span></div>
     <div className="rp-stage">
