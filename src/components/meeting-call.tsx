@@ -164,6 +164,8 @@ export function ControlBar(props: {
 
   // Device panel above the buttons (like Meet): opened by the small arrows next to mic and camera.
   const [devicePanel, setDevicePanel] = useState<"audio" | "video" | null>(null);
+  const [shownPanel, setShownPanel] = useState<"audio" | "video">("audio");
+  useEffect(() => { if (devicePanel) setShownPanel(devicePanel); }, [devicePanel]);
   const [mediaDevices, setMediaDevices] = useState<MediaDeviceInfo[]>([]);
   useEffect(() => {
     if (!devicePanel || !navigator.mediaDevices?.enumerateDevices) return;
@@ -197,14 +199,16 @@ export function ControlBar(props: {
   return <footer className="control-bar">
     {trayOpen && <div className="reaction-tray" role="toolbar" aria-label="Send a reaction">{REACTION_EMOJIS.map((emoji) => <button key={emoji} aria-label={`Send ${emoji}`} onClick={() => props.onReaction(emoji)}>{emoji}</button>)}</div>}
     <div className="control-details"><span>{props.clock}</span><span className="control-divider" aria-hidden="true" /><span className="control-name">{props.meetingName}</span></div>
-    <div className={cn("control-dock", devicePanel && "has-devices")}>
-    {devicePanel && <div className="dock-devices" role="group" aria-label={devicePanel === "audio" ? "Audio devices" : "Camera"}>
-      {devicePanel === "audio" ? <>
+    <div className={cn("control-dock", devicePanel && "has-devices")} data-panel={shownPanel}>
+    <div className="dock-devices-wrap" aria-hidden={!devicePanel} inert={!devicePanel || undefined}>
+    <div className="dock-devices" role="group" aria-label={shownPanel === "audio" ? "Audio devices" : "Camera"}>
+      {shownPanel === "audio" ? <>
         {devicePicker(<Mic size={16} />, "Microphone", "audioinput", props.devices.inputDeviceId, (id) => props.onDeviceChange({ inputDeviceId: id }))}
         {devicePicker(<Volume2 size={16} />, "Speaker", "audiooutput", props.devices.outputDeviceId, (id) => props.onDeviceChange({ outputDeviceId: id }), !outputSupported)}
       </> : devicePicker(<Video size={16} />, "Camera", "videoinput", props.devices.cameraDeviceId, (id) => props.onDeviceChange({ cameraDeviceId: id }))}
-      <Tip label={devicePanel === "audio" ? "Audio settings" : "Video settings"}><button className="dock-gear" aria-label={devicePanel === "audio" ? "Audio settings" : "Video settings"} onClick={() => { setDevicePanel(null); if (devicePanel === "audio") props.onAudioSettings(); else props.onVideoSettings(); }}><Settings2 size={18} /></button></Tip>
-    </div>}
+      <Tip label={shownPanel === "audio" ? "Audio settings" : "Video settings"}><button className="dock-gear" aria-label={shownPanel === "audio" ? "Audio settings" : "Video settings"} onClick={() => { setDevicePanel(null); if (shownPanel === "audio") props.onAudioSettings(); else props.onVideoSettings(); }}><Settings2 size={18} /></button></Tip>
+    </div>
+    </div>
     <div className="control-center">
       <div className={cn("split-control", !props.microphoneEnabled && "is-off")}>
         <Tip label="Microphone and speaker"><button className={cn("split-caret", devicePanel === "audio" && "is-open")} aria-label="Choose microphone and speaker" aria-expanded={devicePanel === "audio"} onClick={() => setDevicePanel(devicePanel === "audio" ? null : "audio")}><ChevronUp size={18} /></button></Tip>

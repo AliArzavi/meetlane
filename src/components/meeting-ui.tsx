@@ -4,25 +4,6 @@ import type { CSSProperties, ReactNode } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
 
-/**
- * Colour families for avatars: [base, mid, light]. Each person gets one family,
- * and their name decides where the shapes sit, so every avatar is unique.
- */
-const AVATAR_FAMILIES: [string, string, string][] = [
-  ["#3E46F4", "#6D74FF", "#B4B8FF"],
-  ["#0F766E", "#14B8A6", "#99F6E4"],
-  ["#B45309", "#F59E0B", "#FDE68A"],
-  ["#BE185D", "#EC4899", "#FBCFE8"],
-  ["#6D28D9", "#8B5CF6", "#DDD6FE"],
-  ["#0369A1", "#0EA5E9", "#BAE6FD"],
-  ["#4D7C0F", "#84CC16", "#D9F99D"],
-  ["#C2410C", "#FB923C", "#FED7AA"],
-  ["#1D4ED8", "#60A5FA", "#BFDBFE"],
-  ["#047857", "#34D399", "#A7F3D0"],
-  ["#9F1239", "#FB7185", "#FECDD3"],
-  ["#7E22CE", "#C084FC", "#F3E8FF"],
-];
-
 function nameHash(name: string) {
   let hash = 0;
   for (const char of name.trim().toLowerCase() || "guest") hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
@@ -38,32 +19,47 @@ export function initials(name: string) {
   return (letter ?? "G").toLocaleUpperCase();
 }
 
-function family(name: string) {
-  return AVATAR_FAMILIES[nameHash(name) % AVATAR_FAMILIES.length];
+/** Spreads the bits of the name hash so nearby names still get very different avatars. */
+function mix(hash: number, salt: number) {
+  let value = (hash ^ Math.imul(salt, 0x9E3779B1)) >>> 0;
+  value = Math.imul(value ^ (value >>> 16), 0x85EBCA6B) >>> 0;
+  value = Math.imul(value ^ (value >>> 13), 0xC2B2AE35) >>> 0;
+  return (value ^ (value >>> 16)) >>> 0;
+}
+
+/** The avatar's hues, all derived from the name. OKLCH keeps every hue equally rich. */
+function hues(name: string) {
+  const hash = nameHash(name);
+  // Skip the yellow-olive band (65°–135°): those hues turn muddy behind white text.
+  const raw = mix(hash, 1) % 290;
+  const base = raw >= 65 ? raw + 70 : raw;
+  return {
+    hash,
+    base,
+    near: (base + 28 + (mix(hash, 2) % 34)) % 360,
+    far: (base + 360 - 24 - (mix(hash, 3) % 34)) % 360,
+    accent: (base + 70 + (mix(hash, 4) % 40)) % 360,
+  };
 }
 
 /** The person's main colour, used for tile backgrounds. */
 export function avatarColor(name: string) {
-  return family(name)[0];
+  return `oklch(0.55 0.16 ${hues(name).base})`;
 }
 
 /**
- * The avatar's artwork: two crisp circles in lighter shades over the base colour.
- * Positions and sizes come from the name, so the same person always looks the same.
+ * A soft mesh of three or four colours, unique to each name: the hues, where each
+ * colour sits and how far it spreads all come from the name.
  */
 export function avatarArt(name: string) {
-  const [base, mid, light] = family(name);
-  const hash = nameHash(name);
-  const pick = (shift: number, range: number, min: number) => min + ((hash >>> shift) % range);
-  // A larger shape in one top corner, a smaller one in the opposite bottom corner;
-  // the middle stays the base colour so the letter always reads clearly.
-  const flip = (hash >>> 2) % 2 === 0;
-  const x1 = flip ? pick(3, 30, 70) : pick(3, 30, 0), y1 = pick(7, 25, -8), r1 = pick(11, 10, 30);
-  const x2 = flip ? pick(15, 25, 0) : pick(15, 25, 75), y2 = pick(19, 20, 85), r2 = pick(23, 10, 20);
-  return [
-    `radial-gradient(circle at ${x2}% ${y2}%, ${light}80 0 ${r2}%, transparent ${r2 + 0.6}%)`,
-    `radial-gradient(circle at ${x1}% ${y1}%, ${mid} 0 ${r1}%, transparent ${r1 + 0.6}%)`,
-    base,
+  const { hash, base, near, far, accent } = hues(name);
+  const at = (salt: number) => `${mix(hash, salt) % 101}% ${mix(hash, salt + 50) % 101}%`;
+  const spread = (salt: number, min: number, range: number) => min + (mix(hash, salt) % range);
+  const accentLayer = mix(hash, 9) % 2 === 0 ? `radial-gradient(circle at ${at(8)}, oklch(0.86 0.1 ${accent} / .7) 0, transparent ${spread(10, 24, 14)}%), ` : "";
+  return accentLayer + [
+    `radial-gradient(circle at ${at(5)}, oklch(0.8 0.13 ${near}) 0, transparent ${spread(11, 50, 18)}%)`,
+    `radial-gradient(circle at ${at(6)}, oklch(0.5 0.2 ${far}) 0, transparent ${spread(12, 55, 20)}%)`,
+    `oklch(0.62 0.18 ${base})`,
   ].join(", ");
 }
 

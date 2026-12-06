@@ -494,34 +494,56 @@ button.brand-link:hover, a.brand-link:hover { background: var(--soft); }
 .in-call .side-panel .pill-button.outline:hover:not(:disabled) { background: var(--soft); }
 
 /* ──────────────────────────────── Control dock ──────────────────────────────── */
-/* The call controls float in one dock; the device row slides out above them. */
+/* The call controls float in one dock. The device row grows out of its top edge. */
 .control-bar { height: auto; min-height: 88px; margin-top: 0; padding: 10px 18px 16px; align-items: end; background: transparent; border-top: 0; }
 .control-details, .control-side { align-self: center; padding-top: 6px; }
-.control-dock { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid #ffffff12; border-radius: 26px; background: var(--room-bar); box-shadow: 0 18px 40px -18px #000000b3; transition: border-radius .2s var(--ease); }
-.control-dock.has-devices { border-radius: 22px; }
+.control-dock {
+  display: flex; flex-direction: column; padding: 8px; border: 1px solid #ffffff12; border-radius: 30px; background: var(--room-bar);
+  box-shadow: 0 1px 0 #ffffff0d inset, 0 20px 44px -20px #000000cc;
+  transition: border-radius .35s var(--ease), box-shadow .35s var(--ease), background-color .35s;
+}
+.control-dock.has-devices { border-radius: 22px; background: #1D2236; box-shadow: 0 1px 0 #ffffff0d inset, 0 28px 56px -20px #000000e6; }
 .control-dock .control-center { gap: 8px; }
-.dock-devices { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; animation: dock-in .2s var(--ease) both; }
-@keyframes dock-in { from { opacity: 0; transform: translateY(6px); } }
-.dock-select { position: relative; display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; height: 40px; padding: 0 34px 0 14px; border: 1px solid #ffffff1f; border-radius: 20px; color: #C9CEE0; transition: border-color .15s, background-color .15s; }
-.dock-select:hover { border-color: #ffffff3d; background: #ffffff08; }
-.dock-select:focus-within { border-color: #8C92FF; }
-.dock-select > svg:first-child { flex: none; }
-.dock-select select { width: 100%; min-width: 0; height: 100%; appearance: none; border: 0; outline: none; background: transparent; color: #E6E9F4; font-size: 13.5px; font-weight: 500; text-overflow: ellipsis; cursor: pointer; }
+
+/* Smooth height: the row animates from 0 to its natural height and back. It never
+   sets the dock's width: it takes the width of the buttons below it. */
+.dock-devices-wrap { display: grid; grid-template-rows: 0fr; width: 0; min-width: 100%; opacity: 0; transform: translateY(8px) scale(.98); transform-origin: bottom center; transition: grid-template-rows .38s var(--ease), opacity .22s ease, transform .38s var(--ease), margin-bottom .38s var(--ease); }
+.has-devices .dock-devices-wrap { grid-template-rows: 1fr; margin-bottom: 8px; opacity: 1; transform: none; transition-delay: 0s, .06s, 0s, 0s; }
+.dock-devices { display: flex; align-items: center; gap: 8px; min-height: 0; overflow: hidden; }
+.dock-select { position: relative; display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; height: 42px; padding: 0 34px 0 14px; border: 1px solid #ffffff1a; border-radius: 21px; background: #ffffff06; color: #C9CEE0; transition: border-color .2s, background-color .2s; }
+.dock-select:hover { border-color: #ffffff33; background: #ffffff0d; }
+.dock-select:focus-within { border-color: #8C92FF; box-shadow: 0 0 0 3px #8C92FF26; }
+.dock-select > svg:first-child { flex: none; color: #A5AAFF; }
+.dock-select select { width: 100%; min-width: 0; height: 100%; appearance: none; border: 0; outline: none; background: transparent; color: #E6E9F4; font-size: 13.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .dock-select select option { background: #1F2539; color: #E6E9F4; }
 .dock-select select:disabled { color: #8B93AD; cursor: not-allowed; }
 .dock-select > svg:last-child { position: absolute; right: 12px; color: #9BA3BE; pointer-events: none; }
-.dock-gear { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; color: #C9CEE0; }
-.dock-gear:hover { background: #ffffff12; color: #fff; }
-.split-caret svg { transition: transform .2s var(--ease); }
-.split-caret.is-open { color: #fff; }
-.split-caret.is-open svg { transform: rotate(180deg); }
-.control-dock .split-control { background: #ffffff0d; }
+.dock-gear { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; color: #C9CEE0; transition: background-color .2s, color .2s, transform .5s var(--ease); }
+.dock-gear:hover { background: #ffffff12; color: #fff; transform: rotate(60deg); }
+
+/* Buttons: soft press, smooth colour changes, a small pop when the icon changes. */
+.control-dock .round-control, .control-dock .leave-control, .split-caret, .dock-gear {
+  transition: background-color .22s var(--ease), color .22s var(--ease), transform .18s var(--ease-bounce), box-shadow .22s var(--ease), width .3s var(--ease);
+}
+.control-dock .round-control:hover { transform: translateY(-1px); }
+.control-dock .round-control:active, .control-dock .leave-control:active, .split-caret:active, .dock-gear:active { transform: scale(.9); transition-duration: .08s; }
+.control-dock .round-control svg, .control-dock .leave-control svg { animation: icon-pop .32s var(--ease-bounce) both; }
+@keyframes icon-pop { from { opacity: 0; transform: scale(.6) rotate(-12deg); } }
+.control-dock .round-control.is-active, .control-dock .round-control.is-pressed { box-shadow: 0 6px 16px -6px #3E46F4cc; }
+.control-dock .leave-control:hover { box-shadow: 0 8px 20px -8px #DC2626cc; }
+.control-dock .split-control { background: #ffffff0d; transition: background-color .22s var(--ease); }
 .control-dock .split-control.is-off { background: #F871711a; }
+.split-caret svg { transition: transform .35s var(--ease); }
+.split-caret.is-open { color: #fff; background: #ffffff12; }
+.split-caret.is-open svg { transform: rotate(180deg); }
 
 @media (max-width: 700px) {
   .control-bar { min-height: 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--room-bar); }
-  .control-dock { width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-  .dock-devices { display: none; }
+  .control-dock, .control-dock.has-devices { width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .dock-devices-wrap { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .control-dock, .dock-devices-wrap, .control-dock .round-control svg, .control-dock .leave-control svg { transition: none; animation: none; }
 }
 
 /* Avatars: generated artwork (see avatarArt) with the initial on top. */
